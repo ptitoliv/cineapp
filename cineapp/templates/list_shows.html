@@ -43,10 +43,6 @@
   background-color: var(--paper-card);
   background-image: linear-gradient({{ g.user.theme_color }}14, {{ g.user.theme_color }}14);
 }
-/* Mobile: tint the user ROW (structural rules live in styles.css). */
-@media (max-width: 920px) {
-  .list tbody td.cell-fav.my-col::after { background: {{ g.user.theme_color }}14; }
-}
 {% endif %}
 </style>
 
@@ -634,6 +630,22 @@ $(document).ready(function() {
   openListPanel(filtersToggle);
   {% endif %}
 
+  // Horizontal centre of a comment bubble : centred on its note, but kept
+  // 12px inside the screen so a note near an edge never pushes it off-screen.
+  function bubbleCenterX(cell, bubble) {
+    const margin = 12;
+    const halfWidth = bubble.offsetWidth / 2;
+    const screenWidth = document.documentElement.clientWidth;
+    let center = cell.left + cell.width / 2;
+    if (center - halfWidth < margin) {
+      center = margin + halfWidth;
+    }
+    if (center + halfWidth > screenWidth - margin) {
+      center = screenWidth - margin - halfWidth;
+    }
+    return center;
+  }
+
   // Bubble placement — the bubble is position:fixed (see styles.css) so it is
   // never clipped by an ancestor's overflow (the table card scrolls
   // horizontally in the 921–1280px band). We therefore set its viewport
@@ -648,7 +660,8 @@ $(document).ready(function() {
     var bubbleH = bubble.offsetHeight || 80;
     var below = cell.top < bubbleH + 24;
     bubble.classList.toggle('bubble-below', below);
-    bubble.style.left = (cell.left + cell.width / 2) + 'px';
+    const centerX = bubbleCenterX(cell, bubble);
+    bubble.style.setProperty('--bubble-x', centerX);
     bubble.style.top = below ? (cell.bottom + 10) + 'px'
                              : (cell.top - bubbleH - 10) + 'px';
   });

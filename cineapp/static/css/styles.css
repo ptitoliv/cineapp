@@ -968,7 +968,7 @@ tr:hover .cell-fav-icon.on { transform: scale(1.1); }
    which becomes a horizontal scroller in the 921–1280px band. */
 .cell-mark .cell-mark-val .bubble {
   position: fixed;
-  top: 0; left: 0;
+  top: 0; left: calc(var(--bubble-x, 0) * 1px);
   transform: translate(-50%, 6px);
   width: 240px; pointer-events: none;
   opacity: 0; transition: opacity .15s, transform .15s;
@@ -1731,23 +1731,25 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
   .list thead { display: none; }
   .list tbody { display: block; }
 
+  /* Each film is a compact card : the title (average in its top-right
+     corner), then one line per member who rated it : the star and the whole
+     name on the left, the note in a fixed 68px column, the year in a fixed
+     54px column on the right (same order as the desktop row). The tracks are
+     the same on every card, so names, notes and years line up from card to
+     card. Up to 10 members : the card only grows with the number of ratings. */
   .list tbody tr {
     display: grid;
-    /* Fixed label + star, then note/date columns that hold their content
-       (min 72px = the "Devoir" button, 44px = a year) without forcing the grid
-       wider than the card — at ~360px the old 92/56 + 1fr 1fr overflowed, so the
-       average score and the dates were clipped at the card's right edge. */
-    grid-template-columns: 1fr 24px 66px 40px;
-    grid-auto-flow: row dense;
+    grid-template-columns: minmax(0, 1fr) 68px 54px;
+    grid-auto-flow: row;
     align-items: center;
-    column-gap: 10px; row-gap: 10px;
-    padding: 18px 18px 14px;
+    gap: 2px 0;
+    padding: 12px 14px;
     /* !important to override DataTables' `table.dataTable > tbody > tr
        { background-color: transparent }` which has higher specificity. */
     background: var(--paper-card) !important;
     border: 1px solid var(--rule);
     border-radius: 14px;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
     position: relative;
     overflow: hidden;
   }
@@ -1758,68 +1760,157 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     text-align: left; box-shadow: none !important;
     border-left: 0 !important;
   }
-  /* Place each cell type into its column — grid-auto-flow stacks user rows. */
-  .list tbody td.cell-fav  { grid-column: 1 / 3; }
-  .list tbody td.cell-mark { grid-column: 3 / 4; text-align: center;
-                              display: flex; align-items: center; justify-content: center;
-                              min-height: 28px; }
-  .list tbody td.cell-when { grid-column: 4 / 5; text-align: center;
-                              display: flex; align-items: center; justify-content: center;
-                              min-height: 28px; }
+  /* stylelint-disable selector-max-type, selector-max-compound-selectors -- surcharge de .list tbody td (ancien code) */
+  /* Member lines flow in reading order : name, then note. */
+  .list tbody td.cell-fav,
+  .list tbody td.cell-mark { grid-column: auto; }
+  /* stylelint-enable selector-max-type, selector-max-compound-selectors */
 
   .list tbody td.t-title {
     grid-column: 1 / -1;
-    padding: 0 0 14px;
-    border-bottom: 1px solid var(--rule-soft);
-    margin-bottom: 4px;
+    padding: 0 60px 8px 0;
+    margin-bottom: 2px;
   }
   /* Empty state — DataTables emits a single <td colspan> for "no data". Inside
-     the card grid it would otherwise sit in the first 78px track and read as
+     the card grid it would otherwise sit in the first track and read as
      left-aligned; span the whole row so the message stays centred. */
   .list tbody td.dt-empty {
     grid-column: 1 / -1;
   }
-  .cell-title .poster { width: 46px; height: 68px; }
-  .cell-title .tname { font-size: 17px; }
+  .cell-title .poster { width: 34px; height: 50px; }
+  .cell-title .tname { font-size: 15.5px; line-height: 1.25; }
 
-  /* Moyenne cell */
+  /* Moyenne : top-right corner of the card, beside the title, above the
+     years (card padding + 8px). */
   .list tbody td.t-avg {
-    grid-column: 1 / -1;
-    display: flex; justify-content: space-between; align-items: baseline;
-    padding: 0 0 12px;
-    border-bottom: 1px solid var(--rule-soft);
-    margin-bottom: 6px;
+    position: absolute;
+    top: 12px;
+    right: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    padding: 0;
   }
   .list tbody td.t-avg::before {
-    content: "Moyenne";
+    content: "Moy.";
     font-family: var(--font-ui); font-weight: 900;
-    font-size: 11px; letter-spacing: .08em;
+    font-size: 9.5px; letter-spacing: .08em;
     text-transform: uppercase; color: var(--ink-dim);
   }
+  .cell-avg { font-size: 22px; }
 
-  /* The base `tr:last-child td { border-bottom: 0 !important }` (which neutralises
-     DataTables' last-row border) also strips the last card's title/moyenne
-     dividers — re-add them so the last card matches every other card. */
-  .list tbody tr:last-child td.t-title,
-  .list tbody tr:last-child td.t-avg { border-bottom: 1px solid var(--rule-soft) !important; }
-
-  /* User row layout (cell-fav becomes user-row anchor with label) */
+  /* Member line, left part : a lit star in the margin under the poster,
+     then the member's name in their colour, under the film title. */
   .list tbody td.cell-fav {
-    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px;
-    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: 24px;
+    padding: 0;
+    background: transparent;
+    border-radius: 999px 0 0 999px;
   }
+  /* The whole name, always : never cut, never squeezed. */
   .list tbody td.cell-fav::before {
     content: attr(data-user);
     font-family: var(--font-ui); font-weight: 900;
-    font-size: 11px; letter-spacing: .08em;
+    font-size: 9.5px; letter-spacing: .04em;
     text-transform: uppercase;
-    color: var(--ink-dim);
-    min-width: 0; width: 100%;
-    text-align: right;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--u);
+    flex-shrink: 0;
+    white-space: nowrap;
   }
-  .cell-mark-val { font-size: 18px; }
-  .cell-mark-val .empty, .cell-when-val .empty { font-size: 13px; }
+  /* Dotted leader from the name to the note : it starts after the name
+     (dots anchored on the right edge of the name cell)… */
+  .cell-fav::after {
+    content: "";
+    flex-grow: 1;
+    height: 4px;
+    margin-left: 4px;
+    background-image: radial-gradient(circle, var(--rule) .9px, transparent 1.2px);
+    background-size: 4px 4px;
+    background-repeat: repeat-x;
+    background-position: right center;
+  }
+  /* The star sits in a 40px slot before the name (poster 34px + gap),
+     right-aligned against it : stars line up in a column, and the name
+     starts under the film title (40px + 4px + the 4px gap of the cell). */
+  .cell-fav-icon {
+    order: -1;
+    width: 40px;
+    margin-right: 4px;
+    font-size: 11px;
+    text-align: right;
+  }
+  /* Only lit stars are shown : an unlit star keeps its slot, invisible, so
+     the names stay aligned. */
+  /* stylelint-disable-next-line selector-disallowed-list -- classe d'état .off de l'ancien code */
+  .cell-fav-icon.off { visibility: hidden; }
+
+  /* Member line, middle part : the note (or the Noter / Devoir button,
+     66px wide), flush right in the fixed 68px note column. */
+  /* stylelint-disable-next-line selector-max-type, selector-max-compound-selectors -- surcharge de .list tbody td (ancien code) */
+  .list tbody td.cell-mark {
+    display: flex; align-items: center; justify-content: flex-end;
+    gap: 6px;
+    height: 24px;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+  }
+  /* …and ends just before the note (dots anchored on the left edge of the
+     note cell, so both halves meet on the same 4px step). */
+  .cell-mark::before {
+    content: "";
+    flex-grow: 1;
+    height: 4px;
+    background-image: radial-gradient(circle, var(--rule) .9px, transparent 1.2px);
+    background-size: 4px 4px;
+    background-repeat: repeat-x;
+    background-position: left center;
+  }
+
+  /* Member line, right part : the year, 10px after the note, in the desktop
+     colours (--ink-mid at home, --accent-rose 600 at the cinema). My line's
+     tint ends here, rounded. */
+  /* stylelint-disable-next-line selector-max-type, selector-max-compound-selectors -- surcharge de .list tbody td (ancien code) */
+  .list tbody td.cell-when {
+    display: flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 0 0 10px;
+    background: transparent;
+    border-radius: 0 999px 999px 0;
+  }
+  .cell-when-val { font-size: 12px; }
+  /* No year : a dash in the middle of the year column (the box is as wide
+     as a year ; upright, as the browser slants a fake italic off-centre). */
+  .cell-when-val .empty {
+    width: 29px;
+    font-style: normal;
+    text-align: center;
+  }
+  /* A member with neither a note nor a lit star gets no chip (name, note
+     and year hidden) : a star without a note keeps its line, as on desktop. */
+  /* stylelint-disable selector-max-type, selector-max-compound-selectors, selector-max-class -- surcharge de .list tbody td (ancien code) */
+  .list tbody td.cell-fav:has(.off) + td.cell-mark:has(.empty),
+  .list tbody td.cell-fav:has(.off):has(+ td.cell-mark .empty),
+  .list tbody td.cell-fav:has(.off) + td.cell-mark:has(.empty) + td.cell-when { display: none; }
+  /* stylelint-enable selector-max-type, selector-max-compound-selectors, selector-max-class */
+  .cell-mark-val { font-size: 15px; }
+  /* No note : a dash in the middle of the note column (the box is as wide
+     as a note like « 15.5 » ; upright, as for the year). */
+  .cell-mark-val .empty {
+    width: 31px;
+    font-style: normal;
+    text-align: center;
+  }
+  .btn-rate, .btn-homework { padding: 3px 7px; font-size: 9px; }
+  /* My line keeps the light tint of my colour painted by the runtime
+     `td.my-col` rule (list_shows.html) : a rounded band from my star to my
+     year. */
 
   /* Mobile: each film TR is already its own card, so drop the card styling
      on the DataTables wrapper to avoid a card-inside-a-card look. */
@@ -1830,28 +1921,6 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     box-shadow: none;
     overflow: visible;
     margin: 0;
-  }
-
-  /* Mobile: replace the per-column tint with a rounded pill behind the
-     current user's row. The pseudo is anchored to cell-fav and extended
-     just enough to cover the label + the three data cells. */
-  .list tbody td.my-col { background: transparent !important; }
-  .list tbody td.cell-fav.my-col { z-index: 0; }
-  .list tbody td.cell-fav.my-col::after {
-    content: "";
-    position: absolute;
-    /* cell-fav now starts at the card's left content edge (col1), so the pill
-       only needs a small negative inset to reach the card edge; width spans the
-       whole row (past the date column) via the viewport, minus a small inset. */
-    left: -9px;
-    width: calc(100vw - 60px);
-    top: -2px; bottom: -2px;
-    border-radius: 10px;
-    z-index: -1;
-    /* Decorative tint pill — must not capture taps meant for the Noter
-       button in the sibling .cell-mark (z-index: -1 alone isn't enough:
-       hit testing still attributes the area to .cell-fav.my-col). */
-    pointer-events: none;
   }
 }
 
