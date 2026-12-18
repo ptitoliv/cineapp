@@ -5,6 +5,9 @@
 {% for cu in users %}{% if cu.id != g.user.id %}{% set _ = ns.others.append(cu) %}{% endif %}{% endfor %}
 
 {% block content %}
+{# A refused filter ("Vu par" missing) flashes a warning : the mobile filters
+   panel then opens by itself (see openListPanel in the script below). #}
+{% set filter_warning = get_flashed_messages(category_filter=['warning']) %}
 <style>
 /* ==========================================================================
    list_shows.html — runtime values only
@@ -61,7 +64,56 @@
   </div>
 </header>
 
-<section class="filter-strip filter-strip-shows">
+{# Mobile tools bar (hidden above 920px) : two toggles opening the filters panel
+   and the sort panel, and one chip per active filter. A chip's × removes that
+   filter (see removeFilter in the script below). #}
+{% set chip_fields = [filter_form.origin, filter_form.type, filter_form.seen_by_user, filter_form.seen_when] %}
+{% if g.show_type == "movie" %}
+  {% set chip_fields = chip_fields + [filter_form.seen_where] %}
+{% endif %}
+{% set chip_fields = chip_fields + [filter_form.favorite] %}
+{% set chip_ns = namespace(chips=[]) %}
+{% for field in chip_fields %}
+  {% for value, label, selected, _ in field.iter_choices() %}
+    {% if selected and value not in ['', '__None'] %}
+      {% set _ = chip_ns.chips.append((field, label)) %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+<section class="list-tools" aria-label="Filtres et tri">
+  <div class="list-tools-bar">
+    <button type="button" id="list-filters-toggle" class="btn list-tools-toggle" aria-expanded="false" aria-controls="list-filters-panel">
+      <svg class="list-tools-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>
+      Filtrer
+      {% if chip_ns.chips %}<span class="list-tools-count">{{ chip_ns.chips|length }}</span>{% endif %}
+    </button>
+    <button type="button" id="list-sort-toggle" class="btn list-tools-toggle" aria-expanded="false" aria-controls="list-sort-panel">
+      <svg class="list-tools-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5"/></svg>
+      <span class="list-tools-toggle-label">Trier</span>
+      <span class="list-tools-sort-value" hidden>
+        <span class="list-tools-sort-user"></span>
+        <span class="list-tools-sort-column"></span>
+        <span class="list-tools-sort-dir"></span>
+      </span>
+    </button>
+  </div>
+  {% if chip_ns.chips %}
+  <div class="list-tools-chips">
+    {% for field, label in chip_ns.chips %}
+      {% set key = field.label.text.rstrip(':') %}
+      {% set is_user = field.name in ['seen_by_user', 'favorite'] %}
+      <button type="button" class="list-tools-chip{% if is_user %} user-{{ field.data.id }}{% endif %}" data-field="{{ field.id }}" aria-label="Retirer le filtre {{ key }} : {{ label }}">
+        <span class="list-tools-chip-key">{{ key }}</span>
+        {% if is_user %}<span class="ava">{{ field.data.nickname[0]|upper }}{% if field.data.avatar %}<img class="list-tools-chip-photo" src="{{ avatar_url(field.data) }}" alt="" onerror="this.remove()">{% endif %}</span>{% endif %}
+        {{ label }}
+        <span class="list-tools-chip-x" aria-hidden="true">×</span>
+      </button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="filter-strip filter-strip-shows" id="list-filters-panel">
   {% from "_formhelpers.html" import render_field %}
   <form class="filter-bar filter-bar-shows" method="post" role="form" action="{{ url_for('main.filter_form') }}">
     {{ filter_form.hidden_tag() }}
@@ -80,39 +132,38 @@
   </form>
 </section>
 
-<section class="mob-sort" aria-label="Trier la liste">
+{# One row of the sort matrix : the user, then a Fav / Note / Date cell
+   sorting that user's columns (col = index of the user's Fav column). #}
+{% macro sort_row(user, col) %}
+  <div class="mob-sort-row user-{{ user.id }}">
+    <span class="mob-sort-rowlabel">
+      <span class="ava">{{ user.nickname[0]|upper }}{% if user.avatar %}<img src="{{ avatar_url(user) }}" alt="" onerror="this.remove()">{% endif %}</span>
+      <span class="mob-sort-rowname">{{ user.nickname }}</span>
+    </span>
+    <button type="button" class="sort-pill sort-cell user-{{ user.id }}" data-col="{{ col }}" data-sort-label="Fav" data-user-class="user-{{ user.id }}" data-label-asc="Trier (tri actuel : favori de {{ user.nickname }}, croissant)" data-label-desc="Trier (tri actuel : favori de {{ user.nickname }}, décroissant)" aria-label="Trier par favori de {{ user.nickname }}"><span class="dir">⇅</span></button>
+    <button type="button" class="sort-pill sort-cell user-{{ user.id }}" data-col="{{ col + 1 }}" data-sort-label="Note" data-user-class="user-{{ user.id }}" data-label-asc="Trier (tri actuel : note de {{ user.nickname }}, croissant)" data-label-desc="Trier (tri actuel : note de {{ user.nickname }}, décroissant)" aria-label="Trier par note de {{ user.nickname }}"><span class="dir">⇅</span></button>
+    <button type="button" class="sort-pill sort-cell user-{{ user.id }}" data-col="{{ col + 2 }}" data-sort-label="Date" data-user-class="user-{{ user.id }}" data-label-asc="Trier (tri actuel : date de {{ user.nickname }}, croissant)" data-label-desc="Trier (tri actuel : date de {{ user.nickname }}, décroissant)" aria-label="Trier par date de {{ user.nickname }}"><span class="dir">⇅</span></button>
+  </div>
+{% endmacro %}
+
+<section class="mob-sort" id="list-sort-panel" aria-label="Trier la liste">
   <div class="mob-sort-label">Trier par</div>
 
-  <div class="mob-sort-row mob-sort-row-general">
-    <button type="button" class="sort-pill is-active" data-col="0" data-dir="asc">Titre <span class="dir">↑</span></button>
-    <button type="button" class="sort-pill" data-col="1" data-dir="desc">Moyenne <span class="dir">↓</span></button>
+  <div class="mob-sort-row-general">
+    <button type="button" class="sort-pill is-active" data-col="0" data-sort-label="Titre" data-label-desc="Trier (tri actuel : titre, décroissant)">Titre <span class="dir">↑</span></button>
+    <button type="button" class="sort-pill" data-col="1" data-sort-label="Moyenne" data-label-asc="Trier (tri actuel : moyenne, croissant)" data-label-desc="Trier (tri actuel : moyenne, décroissant)">Moyenne <span class="dir">↓</span></button>
   </div>
 
+  <div class="mob-sort-head" aria-hidden="true"><span class="mob-sort-head-label"></span><span class="mob-sort-head-label">Fav</span><span class="mob-sort-head-label">Note</span><span class="mob-sort-head-label">Date</span></div>
   {% if not g.user.is_guest %}
-  <div class="mob-sort-row user-{{ g.user.id }}">
-    <span class="mob-sort-rowlabel">
-      <span class="ava">{{ g.user.nickname[0]|upper }}{% if g.user.avatar %}<img src="{{ avatar_url(g.user) }}" alt="" onerror="this.remove()">{% endif %}</span>
-      {{ g.user.nickname }}
-    </span>
-    <button type="button" class="sort-pill user-{{ g.user.id }}" data-col="2" data-dir="desc">Fav <span class="dir">↓</span></button>
-    <button type="button" class="sort-pill user-{{ g.user.id }}" data-col="3" data-dir="desc">Note <span class="dir">↓</span></button>
-    <button type="button" class="sort-pill user-{{ g.user.id }}" data-col="4" data-dir="desc">Date <span class="dir">↓</span></button>
-  </div>
+    {{ sort_row(g.user, 2) }}
   {% endif %}
   {% set start_col = 5 if not g.user.is_guest else 2 %}
   {% set ns2 = namespace(idx=start_col) %}
   {% for cur_user in users %}
     {% if g.user.id != cur_user.id %}
-    <div class="mob-sort-row user-{{ cur_user.id }}">
-      <span class="mob-sort-rowlabel">
-        <span class="ava">{{ cur_user.nickname[0]|upper }}{% if cur_user.avatar %}<img src="{{ avatar_url(cur_user) }}" alt="" onerror="this.remove()">{% endif %}</span>
-        {{ cur_user.nickname }}
-      </span>
-      <button type="button" class="sort-pill user-{{ cur_user.id }}" data-col="{{ ns2.idx }}" data-dir="desc">Fav <span class="dir">↓</span></button>
-      <button type="button" class="sort-pill user-{{ cur_user.id }}" data-col="{{ ns2.idx + 1 }}" data-dir="desc">Note <span class="dir">↓</span></button>
-      <button type="button" class="sort-pill user-{{ cur_user.id }}" data-col="{{ ns2.idx + 2 }}" data-dir="desc">Date <span class="dir">↓</span></button>
-    </div>
-    {% set ns2.idx = ns2.idx + 3 %}
+      {{ sort_row(cur_user, ns2.idx) }}
+      {% set ns2.idx = ns2.idx + 3 %}
     {% endif %}
   {% endfor %}
 </section>
@@ -338,12 +389,23 @@ $(document).ready(function() {
     }
   });
 
+  // Sort shown by the pills : the table's sort, or the default one (title
+  // ascending) when a 3rd click on a desktop header removed it ([1, '']).
+  function displayedOrder() {
+    const order = table.order();
+    const activeSort = order[0];
+    if (activeSort === undefined || activeSort[1] === '') {
+      return [[0, 'asc']];
+    }
+    return order;
+  }
+
   // Mobile sort: delegate to DataTables for the asc/desc cycle (each pill click
   // triggers the corresponding column header's native click), and only handle
   // the 3rd-state transition ourselves (already-desc → clear sort).
   // The pills' visual state is kept in sync via DT's order.dt event.
   function syncPillsToOrder() {
-    var ord = table.order();  // [[col, dir], ...]
+    var ord = displayedOrder();  // [[col, dir], ...]
     $('.mob-sort .sort-pill').each(function () {
       var $p = $(this);
       var col = parseInt($p.data('col'), 10);
@@ -364,6 +426,123 @@ $(document).ready(function() {
   table.on('order.dt', syncPillsToOrder);
   syncPillsToOrder();
 
+  // Trier button : once a sort other than the default one (title ascending)
+  // is active, the button shows it — column, member's avatar and direction.
+
+  // Finds the pill of a DataTables column number in the Trier panel.
+  function findSortPill(column) {
+    const pills = document.querySelectorAll('.mob-sort .sort-pill');
+    for (const pill of pills) {
+      const pillColumn = Number(pill.dataset.col);
+      if (pillColumn === column) {
+        return pill;
+      }
+    }
+    return null;
+  }
+
+  // Puts the Trier button back to its plain "Trier" label.
+  function resetSortButton(button) {
+    const label = button.querySelector('.list-tools-toggle-label');
+    const value = button.querySelector('.list-tools-sort-value');
+    const userSlot = button.querySelector('.list-tools-sort-user');
+    label.hidden = false;
+    value.hidden = true;
+    userSlot.replaceChildren();
+    button.removeAttribute('aria-label');
+    button.classList.remove('is-sorted');
+    if (button.dataset.userClass) {
+      button.classList.remove(button.dataset.userClass);
+      button.dataset.userClass = '';
+    }
+  }
+
+  // Copies the member's avatar from the Trier panel into the Trier button.
+  function addSortUser(button, pill) {
+    const row = pill.closest('.mob-sort-row');
+    const avatar = row.querySelector('.ava');
+    const avatarCopy = avatar.cloneNode(true);
+    avatarCopy.className = 'list-tools-sort-ava';
+    const photo = avatarCopy.querySelector('img');
+    if (photo) {
+      photo.classList.add('list-tools-chip-photo');
+    }
+    const userSlot = button.querySelector('.list-tools-sort-user');
+    userSlot.appendChild(avatarCopy);
+    button.classList.add(pill.dataset.userClass);
+    button.dataset.userClass = pill.dataset.userClass;
+  }
+
+  // Arrow shown for a DataTables sort direction.
+  function sortArrow(direction) {
+    if (direction === 'asc') {
+      return '↑';
+    }
+    return '↓';
+  }
+
+  // Text read by screen readers for the active sort, in the given direction.
+  function sortDescription(pill, direction) {
+    if (direction === 'asc') {
+      return pill.dataset.labelAsc;
+    }
+    return pill.dataset.labelDesc;
+  }
+
+  // Writes the sort of the given pill into the Trier button.
+  function showSortValue(button, pill, direction) {
+    const label = button.querySelector('.list-tools-toggle-label');
+    const value = button.querySelector('.list-tools-sort-value');
+    const columnText = button.querySelector('.list-tools-sort-column');
+    const arrow = button.querySelector('.list-tools-sort-dir');
+    columnText.textContent = pill.dataset.sortLabel;
+    arrow.textContent = sortArrow(direction);
+    const description = sortDescription(pill, direction);
+    button.setAttribute('aria-label', description);
+    if (pill.dataset.userClass) {
+      addSortUser(button, pill);
+    }
+    label.hidden = true;
+    value.hidden = false;
+    button.classList.add('is-sorted');
+  }
+
+  // Active sort of the table ({ column, direction }), or null when it is the
+  // default one (title ascending) or when there is no sort at all.
+  function nonDefaultSort() {
+    const order = table.order();
+    const activeSort = order[0];
+    if (activeSort === undefined) {
+      return null;
+    }
+    const column = activeSort[0];
+    const direction = activeSort[1];
+    // A 3rd click on a desktop header removes the sort : DataTables then
+    // keeps the column with an empty direction ([1, '']).
+    if (direction === '') {
+      return null;
+    }
+    const isDefault = column === 0 && direction === 'asc';
+    if (isDefault) {
+      return null;
+    }
+    return { column: column, direction: direction };
+  }
+
+  // Shows the active sort in the Trier button (on load and after each sort).
+  function showActiveSort() {
+    const button = document.getElementById('list-sort-toggle');
+    resetSortButton(button);
+    const activeSort = nonDefaultSort();
+    if (activeSort === null) {
+      return;
+    }
+    const pill = findSortPill(activeSort.column);
+    showSortValue(button, pill, activeSort.direction);
+  }
+  table.on('order.dt', showActiveSort);
+  showActiveSort();
+
   $('.mob-sort .sort-pill').on('click', function () {
     var col = parseInt($(this).data('col'), 10);
     var current = table.order().find(function (o) { return o[0] === col; });
@@ -374,7 +553,86 @@ $(document).ready(function() {
       // Let DataTables run its native asc/desc cycle on this column.
       $(table.column(col).header()).trigger('click');
     }
+    closeListPanels();
   });
+
+  // Mobile tools bar : open / close the filters and sort panels, one at a time.
+
+  // Closes both panels (Filtrer and Trier) and marks their buttons as closed.
+  function closeListPanels() {
+    const buttons = document.querySelectorAll('.list-tools-toggle');
+    for (const button of buttons) {
+      const panelId = button.getAttribute('aria-controls');
+      const panel = document.getElementById(panelId);
+      button.setAttribute('aria-expanded', 'false');
+      panel.classList.remove('is-open');
+    }
+  }
+
+  // Opens the panel of the given toggle button, after closing the other one.
+  function openListPanel(button) {
+    closeListPanels();
+    const panelId = button.getAttribute('aria-controls');
+    const panel = document.getElementById(panelId);
+    button.setAttribute('aria-expanded', 'true');
+    panel.classList.add('is-open');
+  }
+
+  // Click on Filtrer or Trier : opens its panel, or closes it if already open.
+  function onToggleClick(event) {
+    const button = event.currentTarget;
+    if (button.getAttribute('aria-expanded') === 'true') {
+      closeListPanels();
+    } else {
+      openListPanel(button);
+    }
+  }
+  $('.list-tools-toggle').on('click', onToggleClick);
+
+  // Escape key : closes the open panel.
+  function onEscapeKey(event) {
+    if (event.key === 'Escape') {
+      closeListPanels();
+    }
+  }
+  $(document).on('keydown', onEscapeKey);
+
+  // A chip's × removes its filter : empty the matching select and submit the
+  // filter form again. "Quand" and "Où" need "Vu par", so removing "Vu par"
+  // empties them too.
+
+  // Resets one filter select to its first option ("--Pas de filtre--").
+  function clearSelect(fieldId) {
+    const select = document.getElementById(fieldId);
+    if (select) {
+      select.selectedIndex = 0;
+    }
+  }
+
+  // Empties the filter of the given field, then submits the filter form.
+  function removeFilter(fieldId) {
+    clearSelect(fieldId);
+    if (fieldId === 'seen_by_user') {
+      clearSelect('seen_when');
+      clearSelect('seen_where');
+    }
+    const submitButton = document.getElementById('submit_filter');
+    submitButton.click();
+  }
+
+  // Click on a chip : removes the filter it shows.
+  function onChipClick(event) {
+    const chip = event.currentTarget;
+    const fieldId = chip.getAttribute('data-field');
+    removeFilter(fieldId);
+  }
+  $('.list-tools-chip').on('click', onChipClick);
+
+  {% if filter_warning %}
+  // The filter was refused ("Vu par" missing) : show the filters panel again.
+  const filtersToggle = document.getElementById('list-filters-toggle');
+  openListPanel(filtersToggle);
+  {% endif %}
 
   // Bubble placement — the bubble is position:fixed (see styles.css) so it is
   // never clipped by an ancestor's overflow (the table card scrolls

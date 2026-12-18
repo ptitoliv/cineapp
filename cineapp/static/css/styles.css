@@ -724,6 +724,9 @@ nav.menu a.active { font-weight: 500; }
 /* ----- mobile sort bar (visible only ≤920px) ----- */
 .mob-sort { display: none; }
 
+/* ----- mobile tools bar : Filtres / Tri toggles (visible only ≤920px) ----- */
+.list-tools { display: none; }
+
 /* ----- list wrap ----- */
 .list-wrap { max-width: 1480px; margin: 0 auto; padding: 0 56px 24px; }
 
@@ -1348,6 +1351,19 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
   .filter-bar .filter-actions { flex-basis: 100%; justify-content: center; }
 }
 
+/* Mobile Filtres / Tri panels : a short drop on opening, only when motion is
+   welcome. */
+@media (max-width: 920px) and (prefers-reduced-motion: no-preference) {
+  .filter-strip-shows.is-open,
+  .mob-sort.is-open {
+    animation: list-tools-drop .18s ease-out;
+  }
+}
+@keyframes list-tools-drop {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 /* ============== RESPONSIVE — table → cards (≤920px) ============== */
 @media (max-width: 920px) {
   .filter-strip, .list-wrap { padding-left: 20px; padding-right: 20px; }
@@ -1418,11 +1434,185 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     min-width: 0;
   }
 
-  /* Mobile sort bar — same card aesthetic as .filter-bar above:
-     paper-card surface, 1px rule border, 16px radius, 14px inner padding,
-     20px horizontal gutters and a 14px gap to the list below. */
-  .mob-sort {
+  /* Mobile tools bar : one card holding the two panel toggles (Filtres /
+     Tri), and the active filters underneath when there are some. */
+  .list-tools {
     display: block;
+    margin: 0 20px 14px;
+    padding: 12px;
+    background: var(--paper-card);
+    border: 1px solid var(--rule);
+    border-radius: var(--card-radius);
+    box-shadow: 0 1px 0 var(--rule-soft);
+  }
+  .list-tools-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  /* Panel toggle : a .btn pill, full column width, fixed 41px height. */
+  .list-tools-toggle {
+    width: 100%;
+    height: 41px;
+    min-width: 0;
+    padding: 0 12px;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .list-tools-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+  /* Open toggle : ink fill, like an active sort pill. */
+  .list-tools-toggle[aria-expanded="true"],
+  .list-tools-toggle[aria-expanded="true"]:hover {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper-card);
+  }
+  .list-tools-toggle:focus-visible {
+    outline: 2px solid var(--st-accent);
+    outline-offset: 2px;
+  }
+  /* Number of active filters, next to "Filtres". */
+  .list-tools-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper-card);
+    letter-spacing: 0;
+  }
+  .list-tools-toggle[aria-expanded="true"] .list-tools-count {
+    background: var(--paper-card);
+    color: var(--ink);
+  }
+  /* Active sort : once the list is sorted otherwise than by title ascending,
+     the Trier button shows that sort, outlined in the show-type accent. */
+  .list-tools-toggle.is-sorted[aria-expanded="false"] {
+    border-color: var(--st-accent);
+    color: var(--st-accent);
+  }
+  .list-tools-sort-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .list-tools-sort-value[hidden] {
+    display: none;
+  }
+  .list-tools-sort-ava {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: var(--u);
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 600;
+    font-size: 10px;
+    letter-spacing: 0;
+    color: var(--paper-card);
+  }
+  .list-tools-sort-dir {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  /* Active filters : one chip per filter ; its × removes that filter. */
+  .list-tools-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--rule);
+  }
+  .list-tools-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 6px 0 12px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .list-tools-chip:hover {
+    border-color: var(--st-accent);
+  }
+  .list-tools-chip:focus-visible {
+    outline: 2px solid var(--st-accent);
+    outline-offset: 2px;
+  }
+  .list-tools-chip-key {
+    font-family: var(--font-ui);
+    font-weight: 900;
+    font-size: 10px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+  .list-tools-chip .ava {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: var(--u);
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 600;
+    font-size: 10px;
+    color: var(--paper-card);
+  }
+  .list-tools-chip-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* The × : a small round target at the end of the chip. */
+  .list-tools-chip-x {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--paper-soft);
+    color: var(--ink-mid);
+    font-size: 14px;
+    line-height: 1;
+  }
+  .list-tools-chip:hover .list-tools-chip-x {
+    background: var(--st-accent);
+    color: var(--paper-card);
+  }
+
+  /* Both panels stay closed until their toggle opens them. */
+  .filter-strip-shows { display: none; }
+  .filter-strip-shows.is-open { display: block; }
+  .mob-sort.is-open { display: block; }
+
+  /* Mobile sort panel — same card aesthetic as .filter-bar above:
+     paper-card surface, 1px rule border, 16px radius, 14px inner padding,
+     20px horizontal gutters and a 14px gap to the list below. Closed until
+     the "Tri" toggle opens it. */
+  .mob-sort {
+    display: none;
     margin: 0 20px 14px;
     padding: 14px;
     background: var(--paper-card);
@@ -1442,26 +1632,52 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
   .mob-sort-label::after {
     content: ""; flex: 1; height: 1px; background: var(--rule);
   }
-  /* Each sort group on its own row: general, then one row per user */
-  .mob-sort-row {
-    display: flex; align-items: center; flex-wrap: wrap;
+  /* Titre / Moyenne : two equal pills on the first row. */
+  .mob-sort-row-general {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
-    margin-bottom: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--rule);
+    margin-bottom: 12px;
+  }
+  .mob-sort-row-general .sort-pill {
     justify-content: center;
   }
-  .mob-sort-row:last-child { margin-bottom: 0; }
-  .mob-sort-row-general { padding-bottom: 6px; border-bottom: 1px dashed var(--rule); margin-bottom: 12px; }
-  /* The user label takes its own full-width line so the FAV / NOTE / DATE trio
-     below it stays on ONE line (at ~360px, label + 3 pills won't fit on a single
-     row and DATE would otherwise wrap off on its own). */
+  /* Users matrix : one grid per row, same four columns for the header and
+     every user — name, then Fav / Note / Date, the columns of the table. */
+  .mob-sort-head,
+  .mob-sort-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px 48px 48px;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .mob-sort-head-label {
+    font-family: var(--font-ui);
+    font-weight: 900;
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    text-align: center;
+  }
   .mob-sort-rowlabel {
     display: inline-flex; align-items: center; gap: 8px;
-    flex: 0 0 100%; justify-content: center;
+    min-width: 0;
     font-family: var(--font-ui); font-weight: 900;
-    font-size: 11px; letter-spacing: .14em;
+    font-size: 11px; letter-spacing: .08em;
     text-transform: uppercase; color: var(--ink-dim);
   }
+  /* Long nicknames are cut with "…" instead of pushing the cells. */
+  .mob-sort-rowname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .mob-sort-rowlabel .ava {
+    flex-shrink: 0;
     position: relative;
     width: 22px; height: 22px; border-radius: 50%;
     display: grid; place-items: center;
@@ -1495,6 +1711,20 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
      so the .dir slot keeps the exact same width whether sorted or not —
      clicking a sort option no longer shifts neighbouring pills. */
   .sort-pill:not(.is-active) .dir { opacity: .35; }
+  .sort-pill:focus-visible {
+    outline: 2px solid var(--st-accent);
+    outline-offset: 2px;
+  }
+  /* A matrix cell : the pill without its text, just the direction arrow. */
+  .sort-cell {
+    justify-content: center;
+    height: 36px;
+    padding: 0;
+  }
+  /* stylelint-disable-next-line no-descending-specificity -- propriétés différentes (font-size / opacity), aucun écrasement */
+  .sort-cell .dir {
+    font-size: 12px;
+  }
 
   /* Card mode for the table */
   .list { display: block; min-width: 0; }
