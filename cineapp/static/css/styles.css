@@ -1800,15 +1800,15 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
   }
   .cell-avg { font-size: 22px; }
 
-  /* Member line, left part : a lit star in the margin under the poster,
-     then the member's name in their colour, under the film title. */
+  /* Member line, left part : the member's name in their colour, then a lit
+     star. The 15px on the left match the space left after the year. */
   .list tbody td.cell-fav {
     display: flex;
     align-items: center;
     gap: 4px;
     min-width: 0;
     height: 24px;
-    padding: 0;
+    padding: 0 0 0 15px;
     background: transparent;
     border-radius: 999px 0 0 999px;
   }
@@ -1834,20 +1834,10 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     background-repeat: repeat-x;
     background-position: right center;
   }
-  /* The star sits in a 40px slot before the name (poster 34px + gap),
-     right-aligned against it : stars line up in a column, and the name
-     starts under the film title (40px + 4px + the 4px gap of the cell). */
-  .cell-fav-icon {
-    order: -1;
-    width: 40px;
-    margin-right: 4px;
-    font-size: 11px;
-    text-align: right;
-  }
-  /* Only lit stars are shown : an unlit star keeps its slot, invisible, so
-     the names stay aligned. */
+  .cell-fav-icon { font-size: 11px; }
+  /* Only lit stars are shown. */
   /* stylelint-disable-next-line selector-disallowed-list -- classe d'état .off de l'ancien code */
-  .cell-fav-icon.off { visibility: hidden; }
+  .cell-fav-icon.off { display: none; }
 
   /* Member line, middle part : the note (or the Noter / Devoir button,
      66px wide), flush right in the fixed 68px note column. */
@@ -1909,8 +1899,8 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
   }
   .btn-rate, .btn-homework { padding: 3px 7px; font-size: 9px; }
   /* My line keeps the light tint of my colour painted by the runtime
-     `td.my-col` rule (list_shows.html) : a rounded band from my star to my
-     year. */
+     `td.my-col` rule (list_shows.html) : a rounded band around my name,
+     my note and my year. */
 
   /* Mobile: each film TR is already its own card, so drop the card styling
      on the DataTables wrapper to avoid a card-inside-a-card look. */
