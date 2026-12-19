@@ -916,6 +916,8 @@ nav.menu a.active { font-weight: 500; }
   transition: transform .2s, color .2s;
 }
 .cell-fav-icon.off { color: var(--rule); }
+/* label of the favorite type : mobile only, see the card mode below */
+.cell-fav-tip { display: none; }
 tr:hover .cell-fav-icon.on { transform: scale(1.1); }
 
 /* Per-star-type colors — palette adaptation of legacy BS3 colors.
@@ -1834,7 +1836,28 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     background-repeat: repeat-x;
     background-position: right center;
   }
-  .cell-fav-icon { font-size: 11px; }
+  .cell-fav-icon { position: relative; font-size: 18px; }
+  /* No zoom on the star here : it would zoom its label too. */
+  /* stylelint-disable-next-line selector-disallowed-list -- surcharge de tr:hover .cell-fav-icon.on (ancien code) */
+  tr:hover .cell-fav-icon.on { transform: none; }
+  /* Label of the favorite type, just above the star : shown by a tap on the
+     star, hidden by a tap elsewhere. */
+  .cell-fav-tip {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: -6px;
+    z-index: 2;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-ui);
+    font-weight: 600;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .cell-fav-icon:focus .cell-fav-tip { display: block; }
   /* Only lit stars are shown. */
   /* stylelint-disable-next-line selector-disallowed-list -- classe d'état .off de l'ancien code */
   .cell-fav-icon.off { display: none; }

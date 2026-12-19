@@ -698,7 +698,10 @@ def list_shows():
 
         # Let's fetch all the users, I will need them
         users = User.query.all()
-        return render_template('list_shows.html', users=users,filter_form=filter_form,clear_table=clear_table)
+
+        # Labels of the favorite stars, shown in the list in mobile mode
+        favorite_type_list = FavoriteType.query.all()
+        return render_template('list_shows.html', users=users,filter_form=filter_form,clear_table=clear_table,favorite_type_list=favorite_type_list)
 
 
 @show_bp.route('/mark/<int:show_id_form>', methods=['GET','POST'])

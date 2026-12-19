@@ -251,11 +251,22 @@ $(document).ready(function() {
     return '<div class="cell-avg">' + escapeHtml(data) + '</div>';
   }
 
+  // Label of each favorite type (« Favori », « Incontournable »…).
+  const FAVORITE_LABELS = {
+    {% for favorite_type in favorite_type_list %}
+    {{ favorite_type.star_type | tojson }}: {{ favorite_type.star_message | tojson }},
+    {% endfor %}
+  };
+
+  // A lit star holds the label of its type. On mobile, a tap gives the focus
+  // to the star (tabindex) and the CSS then shows the label.
   function renderFavStar(starType) {
     if (starType == null) {
       return '<span class="cell-fav-icon off">★</span>';
     }
-    return '<span class="cell-fav-icon on" data-star-type="' + escapeHtml(starType) + '">★</span>';
+    const type = escapeHtml(starType);
+    const label = escapeHtml(FAVORITE_LABELS[starType]);
+    return `<span class="cell-fav-icon on" data-star-type="${type}" tabindex="-1">★<span class="cell-fav-tip">${label}</span></span>`;
   }
 
   function renderMyMark(data, type, row) {
