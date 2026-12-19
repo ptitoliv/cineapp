@@ -1507,7 +1507,8 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
   .list-tools-sort-value[hidden] {
     display: none;
   }
-  .list-tools-sort-ava {
+  /* Member's small avatar, in a filter chip and in the Trier button. */
+  .list-tools-ava {
     position: relative;
     width: 18px;
     height: 18px;
@@ -1522,6 +1523,13 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     font-size: 10px;
     letter-spacing: 0;
     color: var(--paper-card);
+  }
+  .list-tools-ava-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .list-tools-sort-dir {
     font-size: 13px;
@@ -1565,28 +1573,6 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     text-transform: uppercase;
     color: var(--ink-dim);
   }
-  .list-tools-chip .ava {
-    position: relative;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    overflow: hidden;
-    display: grid;
-    place-items: center;
-    background: var(--u);
-    font-family: var(--font-display);
-    font-style: italic;
-    font-weight: 600;
-    font-size: 10px;
-    color: var(--paper-card);
-  }
-  .list-tools-chip-photo {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
   /* The × : a small round target at the end of the chip. */
   .list-tools-chip-x {
     display: grid;
@@ -1614,7 +1600,6 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
      20px horizontal gutters and a 14px gap to the list below. Closed until
      the "Tri" toggle opens it. */
   .mob-sort {
-    display: none;
     margin: 0 20px 14px;
     padding: 14px;
     background: var(--paper-card);
@@ -1709,6 +1694,7 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     background: var(--u, var(--ink)); border-color: var(--u, var(--ink)); color: var(--paper-card);
   }
   .sort-pill .dir { font-size: 10px; opacity: .85; }
+  .sort-cell .dir { font-size: 12px; }
   /* Inactive pills show a faint ⇅ placeholder (injected by syncPillsToOrder)
      so the .dir slot keeps the exact same width whether sorted or not —
      clicking a sort option no longer shifts neighbouring pills. */
@@ -1722,10 +1708,6 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     justify-content: center;
     height: 36px;
     padding: 0;
-  }
-  /* stylelint-disable-next-line no-descending-specificity -- propriétés différentes (font-size / opacity), aucun écrasement */
-  .sort-cell .dir {
-    font-size: 12px;
   }
 
   /* Card mode for the table */
@@ -1762,11 +1744,6 @@ body.bubble-scroll-hide .cell-mark .cell-mark-val:hover .bubble { opacity: 0; }
     text-align: left; box-shadow: none !important;
     border-left: 0 !important;
   }
-  /* stylelint-disable selector-max-type, selector-max-compound-selectors -- surcharge de .list tbody td (ancien code) */
-  /* Member lines flow in reading order : name, then note. */
-  .list tbody td.cell-fav,
-  .list tbody td.cell-mark { grid-column: auto; }
-  /* stylelint-enable selector-max-type, selector-max-compound-selectors */
 
   .list tbody td.t-title {
     grid-column: 1 / -1;

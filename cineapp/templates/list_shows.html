@@ -100,7 +100,7 @@
       {% set is_user = field.name in ['seen_by_user', 'favorite'] %}
       <button type="button" class="list-tools-chip{% if is_user %} user-{{ field.data.id }}{% endif %}" data-field="{{ field.id }}" aria-label="Retirer le filtre {{ key }} : {{ label }}">
         <span class="list-tools-chip-key">{{ key }}</span>
-        {% if is_user %}<span class="ava">{{ field.data.nickname[0]|upper }}{% if field.data.avatar %}<img class="list-tools-chip-photo" src="{{ avatar_url(field.data) }}" alt="" onerror="this.remove()">{% endif %}</span>{% endif %}
+        {% if is_user %}<span class="list-tools-ava">{{ field.data.nickname[0]|upper }}{% if field.data.avatar %}<img class="list-tools-ava-photo" src="{{ avatar_url(field.data) }}" alt="" onerror="this.remove()">{% endif %}</span>{% endif %}
         {{ label }}
         <span class="list-tools-chip-x" aria-hidden="true">×</span>
       </button>
@@ -469,10 +469,10 @@ $(document).ready(function() {
     const row = pill.closest('.mob-sort-row');
     const avatar = row.querySelector('.ava');
     const avatarCopy = avatar.cloneNode(true);
-    avatarCopy.className = 'list-tools-sort-ava';
+    avatarCopy.className = 'list-tools-ava';
     const photo = avatarCopy.querySelector('img');
     if (photo) {
-      photo.classList.add('list-tools-chip-photo');
+      photo.classList.add('list-tools-ava-photo');
     }
     const userSlot = button.querySelector('.list-tools-sort-user');
     userSlot.appendChild(avatarCopy);
@@ -514,21 +514,13 @@ $(document).ready(function() {
     button.classList.add('is-sorted');
   }
 
-  // Active sort of the table ({ column, direction }), or null when it is the
-  // default one (title ascending) or when there is no sort at all.
+  // Active sort shown by the Trier button ({ column, direction }), or null
+  // when it is the default one (title ascending).
   function nonDefaultSort() {
-    const order = table.order();
+    const order = displayedOrder();
     const activeSort = order[0];
-    if (activeSort === undefined) {
-      return null;
-    }
     const column = activeSort[0];
     const direction = activeSort[1];
-    // A 3rd click on a desktop header removes the sort : DataTables then
-    // keeps the column with an empty direction ([1, '']).
-    if (direction === '') {
-      return null;
-    }
     const isDefault = column === 0 && direction === 'asc';
     if (isDefault) {
       return null;
@@ -560,7 +552,7 @@ $(document).ready(function() {
       // Let DataTables run its native asc/desc cycle on this column.
       $(table.column(col).header()).trigger('click');
     }
-    closeListPanels();
+    closePanelAndFocusButton();
   });
 
   // Mobile tools bar : open / close the filters and sort panels, one at a time.
@@ -573,6 +565,15 @@ $(document).ready(function() {
       const panel = document.getElementById(panelId);
       button.setAttribute('aria-expanded', 'false');
       panel.classList.remove('is-open');
+    }
+  }
+
+  // Closes the open panel and gives the focus back to its button.
+  function closePanelAndFocusButton() {
+    const openButton = document.querySelector('.list-tools-toggle[aria-expanded="true"]');
+    closeListPanels();
+    if (openButton) {
+      openButton.focus();
     }
   }
 
@@ -599,7 +600,7 @@ $(document).ready(function() {
   // Escape key : closes the open panel.
   function onEscapeKey(event) {
     if (event.key === 'Escape') {
-      closeListPanels();
+      closePanelAndFocusButton();
     }
   }
   $(document).on('keydown', onEscapeKey);
