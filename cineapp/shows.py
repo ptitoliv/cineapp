@@ -728,6 +728,11 @@ def mark_show(show_id_form):
                 # Mark the show and display the correct page
                 if form.validate_on_submit():
 
+                        # Check if the length comment matches with the database column length
+                        if len(form.comment.data) > Mark.comment.property.columns[0].type.length:
+                               flash("Le commentaire est trop long - Merci de réduire celui-ci","warning")
+                               return render_template('display_show.html', show=show, mark=True, marked_flag=False, form=form)
+
                         if marked_show == None:
                                 # The show has never been marked => Create the object
                                 marked_show=Mark(user_id=g.user.id,

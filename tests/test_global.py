@@ -688,6 +688,10 @@ class FlaskrTestCase(unittest.TestCase):
         rv=self.client.post('/movie/mark/publish/1', follow_redirects=True)
         assert "Aucune note" in rv.data.decode("utf-8")
 
+        # --- Edge case : mark comment wider that the database field
+        rv=self.client.post('/movie/mark/1',data=dict(mark=10,comment="A" * 5001,seen_where="C",submit_mark=1),follow_redirects=True)
+        assert "Le commentaire est trop long" in rv.data.decode("utf-8")
+
         # --- Edge case: mark with non-numeric value (L74-75) ---
         rv=self.client.post('/movie/mark/1',data=dict(mark="abc",comment="cool",seen_where="C",submit_mark=1),follow_redirects=True)
         assert "Pas un chiffre" in rv.data.decode("utf-8")
