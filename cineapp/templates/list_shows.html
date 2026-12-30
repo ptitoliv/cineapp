@@ -1,12 +1,44 @@
 {% extends "base.html" %}
 
 {# Per-user colours come from User.theme_color (DB) — see the <style> block. #}
-{% set ns = namespace(others=[]) %}
-{% for cu in users %}{% if cu.id != g.user.id %}{% set _ = ns.others.append(cu) %}{% endif %}{% endfor %}
 
 {% block content %}
+{# Every member except the current user. Order of the table columns : Titre, Moyenne,
+   then Fav / Note / Date for the current user (not for a guest), then
+   Fav / Note / Date for each of the others. #}
+{% set others = users | rejectattr('id', 'equalto', g.user.id) | list %}
+{# Number of the first column of the others. #}
+{% set first_other_col = 2 if g.user.is_guest else 5 %}
+
+{# Round avatar of a member : the initial, covered by the photo if there is one.
+   The classes change with the place where the avatar is shown. #}
+{% macro avatar(user, css_class="ava", photo_class="") -%}
+  <span class="{{ css_class }}">{{ user.nickname[0]|upper }}{% if user.avatar %}<img{% if photo_class %} class="{{ photo_class }}"{% endif %} src="{{ avatar_url(user) }}" alt="" onerror="this.remove()">{% endif %}</span>
+{%- endmacro %}
+
+{# One row of the mobile sort panel : the member, then a Fav / Note / Date button
+   sorting that member's columns (first_col = number of the member's Fav column).
+   The data-… attributes are read by the script to fill the Trier button. #}
+{% macro sort_row(user, first_col) %}
+  <div class="mob-sort-row user-{{ user.id }}">
+    <span class="mob-sort-rowlabel">
+      {{ avatar(user) }}
+      <span class="mob-sort-rowname">{{ user.nickname }}</span>
+    </span>
+    {% for label, word in [("Fav", "favori"), ("Note", "note"), ("Date", "date")] %}
+    <button type="button" class="sort-pill sort-cell user-{{ user.id }}"
+            data-col="{{ first_col + loop.index0 }}"
+            data-sort-label="{{ label }}"
+            data-user-class="user-{{ user.id }}"
+            data-label-asc="Trier (tri actuel : {{ word }} de {{ user.nickname }}, croissant)"
+            data-label-desc="Trier (tri actuel : {{ word }} de {{ user.nickname }}, décroissant)"
+            aria-label="Trier par {{ word }} de {{ user.nickname }}"><span class="dir">⇅</span></button>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
 {# A refused filter ("Vu par" missing) flashes a warning : the mobile filters
-   panel then opens by itself (see openListPanel in the script below). #}
+   panel then opens by itself (see initToolsPanels in the script below). #}
 {% set filter_warning = get_flashed_messages(category_filter=['warning']) %}
 <style>
 /* ==========================================================================
@@ -21,8 +53,8 @@
    so the frozen panel (Titre + Moy + your trio = 708px) plus exactly 3 other
    users (3 × 220 = 660px) fill the 1368px visible window with no 4th column
    peeking; the remaining users are reached by scrolling the card right (see the
-   [LIST_SHOWS] scroll/freeze rule). Must stay in sync with the px `width`
-   options in the DataTables columns config below. */
+   [LIST_SHOWS] scroll/freeze rule). Must stay in sync with the column widths
+   set on `colgroup > col` in styles.css. */
 .list-wrap { --list-min-width: {{ 488 + (users|length) * 220 }}px; }
 /* Bind each user's colour to --u; all the coloured rules that read it are static
    (see the [LIST_SHOWS] "Per-user colour" block in styles.css). */
@@ -100,7 +132,7 @@
       {% set is_user = field.name in ['seen_by_user', 'favorite'] %}
       <button type="button" class="list-tools-chip{% if is_user %} user-{{ field.data.id }}{% endif %}" data-field="{{ field.id }}" aria-label="Retirer le filtre {{ key }} : {{ label }}">
         <span class="list-tools-chip-key">{{ key }}</span>
-        {% if is_user %}<span class="list-tools-ava">{{ field.data.nickname[0]|upper }}{% if field.data.avatar %}<img class="list-tools-ava-photo" src="{{ avatar_url(field.data) }}" alt="" onerror="this.remove()">{% endif %}</span>{% endif %}
+        {% if is_user %}{{ avatar(field.data, "list-tools-ava", "list-tools-ava-photo") }}{% endif %}
         {{ label }}
         <span class="list-tools-chip-x" aria-hidden="true">×</span>
       </button>
@@ -128,20 +160,6 @@
   </form>
 </section>
 
-{# One row of the sort matrix : the user, then a Fav / Note / Date cell
-   sorting that user's columns (col = index of the user's Fav column). #}
-{% macro sort_row(user, col) %}
-  <div class="mob-sort-row user-{{ user.id }}">
-    <span class="mob-sort-rowlabel">
-      <span class="ava">{{ user.nickname[0]|upper }}{% if user.avatar %}<img src="{{ avatar_url(user) }}" alt="" onerror="this.remove()">{% endif %}</span>
-      <span class="mob-sort-rowname">{{ user.nickname }}</span>
-    </span>
-    <button type="button" class="sort-pill sort-cell user-{{ user.id }}" data-col="{{ col }}" data-sort-label="Fav" data-user-class="user-{{ user.id }}" data-label-asc="Trier (tri actuel : favori de {{ user.nickname }}, croissant)" data-label-desc="Trier (tri actuel : favori de {{ user.nickname }}, décroissant)" aria-label="Trier par favori de {{ user.nickname }}"><span class="dir">⇅</span></button>
-    <button type="button" class="sort-pill sort-cell user-{{ user.id }}" data-col="{{ col + 1 }}" data-sort-label="Note" data-user-class="user-{{ user.id }}" data-label-asc="Trier (tri actuel : note de {{ user.nickname }}, croissant)" data-label-desc="Trier (tri actuel : note de {{ user.nickname }}, décroissant)" aria-label="Trier par note de {{ user.nickname }}"><span class="dir">⇅</span></button>
-    <button type="button" class="sort-pill sort-cell user-{{ user.id }}" data-col="{{ col + 2 }}" data-sort-label="Date" data-user-class="user-{{ user.id }}" data-label-asc="Trier (tri actuel : date de {{ user.nickname }}, croissant)" data-label-desc="Trier (tri actuel : date de {{ user.nickname }}, décroissant)" aria-label="Trier par date de {{ user.nickname }}"><span class="dir">⇅</span></button>
-  </div>
-{% endmacro %}
-
 <section class="mob-sort" id="list-sort-panel" aria-label="Trier la liste">
   <div class="mob-sort-label">Trier par</div>
 
@@ -154,13 +172,8 @@
   {% if not g.user.is_guest %}
     {{ sort_row(g.user, 2) }}
   {% endif %}
-  {% set start_col = 5 if not g.user.is_guest else 2 %}
-  {% set ns2 = namespace(idx=start_col) %}
-  {% for cur_user in users %}
-    {% if g.user.id != cur_user.id %}
-      {{ sort_row(cur_user, ns2.idx) }}
-      {% set ns2.idx = ns2.idx + 3 %}
-    {% endif %}
+  {% for cur_user in others %}
+    {{ sort_row(cur_user, first_other_col + loop.index0 * 3) }}
   {% endfor %}
 </section>
 
@@ -175,19 +188,19 @@
           {% if not g.user.is_guest %}
           <th colspan="3" class="user-{{ g.user.id }}" data-dt-order="disable">
             <div class="ulabel">
-              <span class="ava">{{ g.user.nickname[0]|upper }}{% if g.user.avatar %}<img src="{{ avatar_url(g.user) }}" alt="" onerror="this.remove()">{% endif %}</span>
+              {{ avatar(g.user) }}
               <span class="uname">{{ g.user.nickname }}</span>
             </div>
           </th>
           {% endif %}
-          {% for cur_user in users %}{% if g.user.id != cur_user.id %}
+          {% for cur_user in others %}
           <th colspan="3" class="user-{{ cur_user.id }}" data-dt-order="disable">
             <div class="ulabel">
-              <span class="ava">{{ cur_user.nickname[0]|upper }}{% if cur_user.avatar %}<img src="{{ avatar_url(cur_user) }}" alt="" onerror="this.remove()">{% endif %}</span>
+              {{ avatar(cur_user) }}
               <span class="uname">{{ cur_user.nickname }}</span>
             </div>
           </th>
-          {% endif %}{% endfor %}
+          {% endfor %}
         </tr>
         <tr class="cols">
           <th>Titre<span class="sort"><i class="up">▲</i><i class="dn">▼</i></span></th>
@@ -197,142 +210,184 @@
           <th class="my-col">Note<span class="sort"><i class="up">▲</i><i class="dn">▼</i></span></th>
           <th class="my-col">Date<span class="sort"><i class="up">▲</i><i class="dn">▼</i></span></th>
           {% endif %}
-          {% for cur_user in users %}{% if g.user.id != cur_user.id %}
+          {% for cur_user in others %}
           <th>Fav<span class="sort"><i class="up">▲</i><i class="dn">▼</i></span></th>
           <th>Note<span class="sort"><i class="up">▲</i><i class="dn">▼</i></span></th>
           <th>Date<span class="sort"><i class="up">▲</i><i class="dn">▼</i></span></th>
-          {% endif %}{% endfor %}
+          {% endfor %}
         </tr>
       </thead>
     </table>
 </section>
 
 {# ===========================================================================
-   DataTables init — server-side AJAX identique au legacy.
-   Les renderers HTML produisent le markup éditorial (.cell-title, .cell-fav-icon,
-   .cell-mark-val avec bubble, .btn-rate, .btn-homework, .cell-when-val).
+   Page script. DataTables asks the server (AJAX) for each page of the list ;
+   the render… functions below build the HTML of the cells.
    =========================================================================== #}
 <script>
-$(document).ready(function() {
-  {% if clear_table == True %}
-  var __t = $('#showslist').DataTable();
-  __t.state.clear();
-  __t.destroy();
-  {% endif %}
+/* ---------- Data given by the server ---------- */
 
-  // poster URL prefix exposed by Flask config
-  var POSTERS_URL = {{ config.POSTERS_URL | tojson }};
-  var SHOW_TYPE = {{ g.show_type | tojson }};
-  var POSTER_ICON = SHOW_TYPE === "tvshow" ? "fa-tv"
+const POSTERS_URL = {{ config.POSTERS_URL | tojson }};
+const SHOW_TYPE = {{ g.show_type | tojson }};
+// True to forget the sort and the page kept by the browser (new filter or search).
+const CLEAR_TABLE_STATE = {{ (clear_table == True) | tojson }};
+// True when the server refused the filter ("Vu par" missing).
+const FILTER_REFUSED = {{ (filter_warning | length > 0) | tojson }};
+// Number of the first column of the other members (see first_other_col above).
+const FIRST_OTHER_COL = {{ first_other_col }};
+
+// Label of each favorite type (« Favori », « Incontournable »…).
+const FAVORITE_LABELS = {
+  {% for favorite_type in favorite_type_list %}
+  {{ favorite_type.star_type | tojson }}: {{ favorite_type.star_message | tojson }},
+  {% endfor %}
+};
+
+// Texts displayed by DataTables around the list.
+const TABLE_TEXTS = {
+  emptyTable: '{{ g.messages["datatable_empty"] }}',
+  processing: 'Chargement en cours…',
+  loadingRecords: 'Chargement en cours…',
+  zeroRecords: '{{ g.messages["datatable_zero_record"] }}',
+  info: 'Page _PAGE_ sur _PAGES_ · _TOTAL_ {{ g.messages["label_show_type_lowercase_plural"] }} au total',
+  infoEmpty: '{{ g.messages["datatable_empty"] }}',
+  infoFiltered: '',
+  lengthMenu: 'Afficher _MENU_ {{ g.messages["label_show_type_lowercase_plural"] }} par page',
+  paginate: {
+    next: '<span class="pager-word">Suivant</span><span class="pager-chevron">›</span>',
+    previous: '<span class="pager-chevron">‹</span><span class="pager-word">Précédent</span>'
+  },
+  aria: { paginate: { next: 'Page suivante', previous: 'Page précédente' } }
+};
+
+/* ---------- Start : what the page does, in order ---------- */
+
+function initShowsList() {
+  const table = createShowsTable();
+  initSortPanel(table);
+  initToolsPanels();
+  initFilterChips();
+  initCommentBubbles();
+  initStickyHeader(table);
+}
+$(document).ready(initShowsList);
+
+/* ---------- Cells : HTML of each column ---------- */
+
+const POSTER_ICON = SHOW_TYPE === "tvshow" ? "fa-tv"
                   : SHOW_TYPE === "videogame" ? "fa-gamepad"
                   : "fa-film";
 
-  // each user's color class is just `user-<id>` — actual color is set in CSS above
-  function userClass(uid) { return 'user-' + uid; }
+// each user's color class is just `user-<id>` — actual color is set in CSS above
+function userClass(uid) { return 'user-' + uid; }
 
-  function renderTitle(data, type, row) {
-    var placeholder = '<span class="poster-placeholder sm" aria-hidden="true"><i class="fa-solid ' + POSTER_ICON + '"></i></span>';
-    var poster = row.poster_path
-      ? '<img src="' + POSTERS_URL + escapeHtml(row.poster_path) + '" alt="" onerror="this.remove()">'
-      : '';
-    return '<div class="cell-title">' +
-             '<span class="poster">' + placeholder + poster + '</span>' +
-             '<div class="ttx">' +
-               '<a class="tname" href="' + row.DT_RowData.link + '">' + escapeHtml(data) + '</a>' +
-               '<span class="tdir">' + escapeHtml(row.director || '') + '</span>' +
-             '</div>' +
-           '</div>';
+function renderTitle(data, type, row) {
+  var placeholder = '<span class="poster-placeholder sm" aria-hidden="true"><i class="fa-solid ' + POSTER_ICON + '"></i></span>';
+  var poster = row.poster_path
+    ? '<img src="' + POSTERS_URL + escapeHtml(row.poster_path) + '" alt="" onerror="this.remove()">'
+    : '';
+  return '<div class="cell-title">' +
+           '<span class="poster">' + placeholder + poster + '</span>' +
+           '<div class="ttx">' +
+             '<a class="tname" href="' + row.DT_RowData.link + '">' + escapeHtml(data) + '</a>' +
+             '<span class="tdir">' + escapeHtml(row.director || '') + '</span>' +
+           '</div>' +
+         '</div>';
+}
+
+function renderAvg(data) {
+  if (data == null || data === '') {
+    return '<div class="cell-avg empty">—</div>';
   }
+  return '<div class="cell-avg">' + escapeHtml(data) + '</div>';
+}
 
-  function renderAvg(data) {
-    if (data == null || data === '') {
-      return '<div class="cell-avg empty">—</div>';
+// A lit star holds the label of its type. On mobile, a tap gives the focus
+// to the star (tabindex) and the CSS then shows the label.
+function renderFavStar(starType) {
+  if (starType == null) {
+    return '<span class="cell-fav-icon off">★</span>';
+  }
+  const type = escapeHtml(starType);
+  const label = escapeHtml(FAVORITE_LABELS[starType]);
+  return `<span class="cell-fav-icon on" data-star-type="${type}" tabindex="-1">★<span class="cell-fav-tip">${label}</span></span>`;
+}
+
+// Comment bubble of a note, or nothing when there is no comment. The comment
+// is already sanitized HTML (CKEditor) : it is inserted as is.
+function renderBubble(showName, comment) {
+  if (!comment) {
+    return '';
+  }
+  return '<span class="bubble"><span class="b-title">' + escapeHtml(showName) + '</span><span class="b-body">' + comment + '</span></span>';
+}
+
+// Note of a member : cssClass gives its colour, bubble comes from renderBubble.
+function renderNote(note, cssClass, bubble) {
+  var hasComment = bubble ? ' has-comment' : '';
+  return '<span class="cell-mark-val ' + cssClass + hasComment + '">' + escapeHtml(note) + bubble + '</span>';
+}
+
+// Year of a note, or a dash. At the cinema (where = "C"), the year is pink.
+function renderWhen(when, where) {
+  if (when == null || when === '-' || when === '') {
+    return '<span class="cell-when-val"><span class="empty">—</span></span>';
+  }
+  var cinema = where === 'C' ? ' cinema' : '';
+  return '<span class="cell-when-val' + cinema + '">' + escapeHtml(when) + '</span>';
+}
+
+// My columns : my note, or the Noter button when I have not rated the show.
+function renderMyMark(data, type, row) {
+  if (row.my_mark == null) {
+    return '<a class="btn btn-solid btn-rate" href="' + row.DT_RowData.mark_link + '">Noter</a>';
+  }
+  const bubble = renderBubble(row.name, row.my_comment);
+  return renderNote(row.my_mark, 'user-mine user-{{ g.user.id }}', bubble);
+}
+
+function renderMyWhen(data, type, row) {
+  return renderWhen(row.my_when, row.my_where);
+}
+
+// Columns of another member (uid) : each function below returns the function
+// that DataTables calls for every row.
+function renderOtherMark(uid) {
+  return function (data, type, row) {
+    var mark = row.other_marks[uid];
+    var homework = row.DT_RowData.homework_link && row.DT_RowData.homework_link[uid];
+    if (mark == null) {
+      if (homework && homework['when'] != null) {
+        var who = escapeHtml(homework['who'] || '');
+        return '<a class="btn btn-homework" title="Devoir donné par ' + who + '">Devoir</a>';
+      }
+      return '<span class="cell-mark-val"><span class="empty">—</span></span>';
     }
-    return '<div class="cell-avg">' + escapeHtml(data) + '</div>';
-  }
-
-  // Label of each favorite type (« Favori », « Incontournable »…).
-  const FAVORITE_LABELS = {
-    {% for favorite_type in favorite_type_list %}
-    {{ favorite_type.star_type | tojson }}: {{ favorite_type.star_message | tojson }},
-    {% endfor %}
+    const bubble = renderBubble(row.name, row.other_comments[uid]);
+    return renderNote(mark, userClass(uid), bubble);
   };
+}
 
-  // A lit star holds the label of its type. On mobile, a tap gives the focus
-  // to the star (tabindex) and the CSS then shows the label.
-  function renderFavStar(starType) {
-    if (starType == null) {
-      return '<span class="cell-fav-icon off">★</span>';
-    }
-    const type = escapeHtml(starType);
-    const label = escapeHtml(FAVORITE_LABELS[starType]);
-    return `<span class="cell-fav-icon on" data-star-type="${type}" tabindex="-1">★<span class="cell-fav-tip">${label}</span></span>`;
-  }
+function renderOtherWhen(uid) {
+  return function (data, type, row) {
+    return renderWhen(row.other_when[uid], row.other_where[uid]);
+  };
+}
 
-  function renderMyMark(data, type, row) {
-    if (row.my_mark == null) {
-      return '<a class="btn btn-solid btn-rate" href="' + row.DT_RowData.mark_link + '">Noter</a>';
-    }
-    // my_comment is already CKEditor-sanitized HTML — inject as-is (matches legacy popover).
-    var bubble = row.my_comment
-      ? '<span class="bubble"><span class="b-title">' + escapeHtml(row.name) + '</span><span class="b-body">' + row.my_comment + '</span></span>'
-      : '';
-    var hasComment = row.my_comment ? ' has-comment' : '';
-    return '<span class="cell-mark-val user-mine ' + userClass({{ g.user.id }}) + hasComment + '">' + escapeHtml(row.my_mark) + bubble + '</span>';
-  }
+function renderOtherFav(uid) {
+  return function (data, type, row) {
+    return renderFavStar(row.other_favs[uid]);
+  };
+}
 
-  function isEmptyDate(v) { return v == null || v === '-' || v === ''; }
+/* ---------- Table : columns and DataTables options ---------- */
 
-  function renderMyWhen(data, type, row) {
-    if (isEmptyDate(row.my_when)) {
-      return '<span class="cell-when-val"><span class="empty">—</span></span>';
-    }
-    var cinema = row.my_where == 'C' ? ' cinema' : '';
-    return '<span class="cell-when-val' + cinema + '">' + escapeHtml(row.my_when) + '</span>';
-  }
-
-  function renderOtherMark(uid, userClass) {
-    return function (data, type, row) {
-      var mark = row.other_marks[uid];
-      var comment = row.other_comments && row.other_comments[uid];
-      var homework = row.DT_RowData.homework_link && row.DT_RowData.homework_link[uid];
-      if (mark == null) {
-        if (homework && homework['when'] != null) {
-          var who = escapeHtml(homework['who'] || '');
-          return '<a class="btn btn-homework" title="Devoir donné par ' + who + '">Devoir</a>';
-        }
-        return '<span class="cell-mark-val"><span class="empty">—</span></span>';
-      }
-      var bubble = comment
-        ? '<span class="bubble"><span class="b-title">' + escapeHtml(row.name) + '</span><span class="b-body">' + comment + '</span></span>'
-        : '';
-      var hasComment = comment ? ' has-comment' : '';
-      return '<span class="cell-mark-val ' + userClass + hasComment + '">' + escapeHtml(mark) + bubble + '</span>';
-    };
-  }
-
-  function renderOtherWhen(uid) {
-    return function (data, type, row) {
-      var when = row.other_when[uid];
-      if (isEmptyDate(when)) {
-        return '<span class="cell-when-val"><span class="empty">—</span></span>';
-      }
-      var cinema = row.other_where[uid] == 'C' ? ' cinema' : '';
-      return '<span class="cell-when-val' + cinema + '">' + escapeHtml(when) + '</span>';
-    };
-  }
-
-  function renderOtherFav(uid) {
-    return function (data, type, row) {
-      return renderFavStar(row.other_favs[uid]);
-    };
-  }
-
-  // Build the columns config dynamically — same data shape as legacy.
-  // Director is shown inside the title cell (.tdir) so we don't render a separate column.
-  // Column widths come from the <colgroup> above (not from JS), so the sticky
-  // header mirror inherits them by cloning that colgroup — no runtime width sync.
-  var columns = [
+// Build the columns config dynamically, in the same order as the <thead>.
+// Director is shown inside the title cell (.tdir) so we don't render a separate column.
+// Column widths are set in styles.css on the <colgroup> that DataTables adds
+// to the table. The sticky header clones it, so it gets the same widths.
+function buildColumns() {
+  return [
     { data: 'name', className: 't-title', render: renderTitle },
     { data: 'average', className: 't-avg', orderable: true, render: renderAvg },
     {% if not g.user.is_guest %}
@@ -343,21 +398,34 @@ $(document).ready(function() {
     { data: 'my_mark', className: 'cell-mark my-col', render: renderMyMark },
     { data: 'my_when', className: 'cell-when my-col', render: renderMyWhen },
     {% endif %}
-    {% for cur_user in users %}{% if g.user.id != cur_user.id %}
+    {% for cur_user in others %}
     { data: 'other_favs.{{ cur_user.id }}', className: 'cell-fav user-{{ cur_user.id }}', orderable: true,
       render: renderOtherFav({{ cur_user.id }}),
       createdCell: function (td) { td.setAttribute('data-user', {{ cur_user.nickname | tojson }}); }
     },
     { data: 'other_marks.{{ cur_user.id }}', className: 'cell-mark',
-      render: renderOtherMark({{ cur_user.id }}, userClass({{ cur_user.id }}))
+      render: renderOtherMark({{ cur_user.id }})
     },
     { data: 'other_when.{{ cur_user.id }}', className: 'cell-when',
       render: renderOtherWhen({{ cur_user.id }})
     },
-    {% endif %}{% endfor %}
+    {% endfor %}
   ];
+}
 
-  var table = $('#showslist').DataTable({
+// Forgets the state of the table kept by the browser (stateSave option).
+function clearTableState() {
+  var __t = $('#showslist').DataTable();
+  __t.state.clear();
+  __t.destroy();
+}
+
+// Creates the table. DataTables then loads its rows from the server.
+function createShowsTable() {
+  if (CLEAR_TABLE_STATE) {
+    clearTableState();
+  }
+  return $('#showslist').DataTable({
     searching: false,
     ordering: true,
     stateSave: true,
@@ -377,172 +445,28 @@ $(document).ready(function() {
       type: 'POST',
       data: function (args) { return { args: JSON.stringify(args) }; }
     },
-    columns: columns,
+    columns: buildColumns(),
     columnDefs: [{ className: 'dt-center', targets: '_all' }],
-    language: {
-      emptyTable: '{{ g.messages["datatable_empty"] }}',
-      processing: 'Chargement en cours…',
-      loadingRecords: 'Chargement en cours…',
-      zeroRecords: '{{ g.messages["datatable_zero_record"] }}',
-      info: 'Page _PAGE_ sur _PAGES_ · _TOTAL_ {{ g.messages["label_show_type_lowercase_plural"] }} au total',
-      infoEmpty: '{{ g.messages["datatable_empty"] }}',
-      infoFiltered: '',
-      lengthMenu: 'Afficher _MENU_ {{ g.messages["label_show_type_lowercase_plural"] }} par page',
-      paginate: {
-        next: '<span class="pager-word">Suivant</span><span class="pager-chevron">›</span>',
-        previous: '<span class="pager-chevron">‹</span><span class="pager-word">Précédent</span>'
-      },
-      aria: { paginate: { next: 'Page suivante', previous: 'Page précédente' } }
-    }
+    language: TABLE_TEXTS
   });
+}
 
-  // Sort shown by the pills : the table's sort, or the default one (title
-  // ascending) when a 3rd click on a desktop header removed it ([1, '']).
-  function displayedOrder() {
-    const order = table.order();
-    const activeSort = order[0];
-    if (activeSort === undefined || activeSort[1] === '') {
-      return [[0, 'asc']];
-    }
-    return order;
+/* ---------- Sort : mobile panel and Trier button ---------- */
+
+// Mobile sort panel : its pills sort the table. DataTables tells us when the
+// sort changes (order.dt event), then the pills and the Trier button follow.
+function initSortPanel(table) {
+
+  // Updates the pills and the Trier button from the current sort.
+  function refreshSortDisplay() {
+    syncPillsToOrder(table);
+    showActiveSort(table);
   }
+  table.on('order.dt', refreshSortDisplay);
+  refreshSortDisplay();
 
-  // Mobile sort: delegate to DataTables for the asc/desc cycle (each pill click
-  // triggers the corresponding column header's native click), and only handle
-  // the 3rd-state transition ourselves (already-desc → clear sort).
-  // The pills' visual state is kept in sync via DT's order.dt event.
-  function syncPillsToOrder() {
-    var ord = displayedOrder();  // [[col, dir], ...]
-    $('.mob-sort .sort-pill').each(function () {
-      var $p = $(this);
-      var col = parseInt($p.data('col'), 10);
-      var match = ord.find(function (o) { return o[0] === col; });
-      var $dir = $p.find('.dir');
-      if (match) {
-        $p.addClass('is-active');
-        $dir.text(match[1] === 'asc' ? '↑' : '↓');
-      } else {
-        // Faint ⇅ placeholder so the .dir slot keeps its width — pill
-        // dimensions are stable whether sorted or not, and the icon also
-        // signals "this column is sortable".
-        $p.removeClass('is-active');
-        $dir.text('⇅');
-      }
-    });
-  }
-  table.on('order.dt', syncPillsToOrder);
-  syncPillsToOrder();
-
-  // Trier button : once a sort other than the default one (title ascending)
-  // is active, the button shows it — column, member's avatar and direction.
-
-  // Finds the pill of a DataTables column number in the Trier panel.
-  function findSortPill(column) {
-    const pills = document.querySelectorAll('.mob-sort .sort-pill');
-    for (const pill of pills) {
-      const pillColumn = Number(pill.dataset.col);
-      if (pillColumn === column) {
-        return pill;
-      }
-    }
-    return null;
-  }
-
-  // Puts the Trier button back to its plain "Trier" label.
-  function resetSortButton(button) {
-    const label = button.querySelector('.list-tools-toggle-label');
-    const value = button.querySelector('.list-tools-sort-value');
-    const userSlot = button.querySelector('.list-tools-sort-user');
-    label.hidden = false;
-    value.hidden = true;
-    userSlot.replaceChildren();
-    button.removeAttribute('aria-label');
-    button.classList.remove('is-sorted');
-    if (button.dataset.userClass) {
-      button.classList.remove(button.dataset.userClass);
-      button.dataset.userClass = '';
-    }
-  }
-
-  // Copies the member's avatar from the Trier panel into the Trier button.
-  function addSortUser(button, pill) {
-    const row = pill.closest('.mob-sort-row');
-    const avatar = row.querySelector('.ava');
-    const avatarCopy = avatar.cloneNode(true);
-    avatarCopy.className = 'list-tools-ava';
-    const photo = avatarCopy.querySelector('img');
-    if (photo) {
-      photo.classList.add('list-tools-ava-photo');
-    }
-    const userSlot = button.querySelector('.list-tools-sort-user');
-    userSlot.appendChild(avatarCopy);
-    button.classList.add(pill.dataset.userClass);
-    button.dataset.userClass = pill.dataset.userClass;
-  }
-
-  // Arrow shown for a DataTables sort direction.
-  function sortArrow(direction) {
-    if (direction === 'asc') {
-      return '↑';
-    }
-    return '↓';
-  }
-
-  // Text read by screen readers for the active sort, in the given direction.
-  function sortDescription(pill, direction) {
-    if (direction === 'asc') {
-      return pill.dataset.labelAsc;
-    }
-    return pill.dataset.labelDesc;
-  }
-
-  // Writes the sort of the given pill into the Trier button.
-  function showSortValue(button, pill, direction) {
-    const label = button.querySelector('.list-tools-toggle-label');
-    const value = button.querySelector('.list-tools-sort-value');
-    const columnText = button.querySelector('.list-tools-sort-column');
-    const arrow = button.querySelector('.list-tools-sort-dir');
-    columnText.textContent = pill.dataset.sortLabel;
-    arrow.textContent = sortArrow(direction);
-    const description = sortDescription(pill, direction);
-    button.setAttribute('aria-label', description);
-    if (pill.dataset.userClass) {
-      addSortUser(button, pill);
-    }
-    label.hidden = true;
-    value.hidden = false;
-    button.classList.add('is-sorted');
-  }
-
-  // Active sort shown by the Trier button ({ column, direction }), or null
-  // when it is the default one (title ascending).
-  function nonDefaultSort() {
-    const order = displayedOrder();
-    const activeSort = order[0];
-    const column = activeSort[0];
-    const direction = activeSort[1];
-    const isDefault = column === 0 && direction === 'asc';
-    if (isDefault) {
-      return null;
-    }
-    return { column: column, direction: direction };
-  }
-
-  // Shows the active sort in the Trier button (on load and after each sort).
-  function showActiveSort() {
-    const button = document.getElementById('list-sort-toggle');
-    resetSortButton(button);
-    const activeSort = nonDefaultSort();
-    if (activeSort === null) {
-      return;
-    }
-    const pill = findSortPill(activeSort.column);
-    showSortValue(button, pill, activeSort.direction);
-  }
-  table.on('order.dt', showActiveSort);
-  showActiveSort();
-
-  $('.mob-sort .sort-pill').on('click', function () {
+  // Click on a pill : ascending, then descending, then back to the default sort.
+  function onPillClick() {
     var col = parseInt($(this).data('col'), 10);
     var current = table.order().find(function (o) { return o[0] === col; });
     if (current && current[1] === 'desc') {
@@ -553,110 +477,251 @@ $(document).ready(function() {
       $(table.column(col).header()).trigger('click');
     }
     closePanelAndFocusButton();
-  });
-
-  // Mobile tools bar : open / close the filters and sort panels, one at a time.
-
-  // Closes both panels (Filtrer and Trier) and marks their buttons as closed.
-  function closeListPanels() {
-    const buttons = document.querySelectorAll('.list-tools-toggle');
-    for (const button of buttons) {
-      const panelId = button.getAttribute('aria-controls');
-      const panel = document.getElementById(panelId);
-      button.setAttribute('aria-expanded', 'false');
-      panel.classList.remove('is-open');
-    }
   }
+  $('.mob-sort .sort-pill').on('click', onPillClick);
+}
 
-  // Closes the open panel and gives the focus back to its button.
-  function closePanelAndFocusButton() {
-    const openButton = document.querySelector('.list-tools-toggle[aria-expanded="true"]');
-    closeListPanels();
-    if (openButton) {
-      openButton.focus();
-    }
+// Sort shown by the pills : the table's sort, or the default one (title
+// ascending) when a 3rd click on a desktop header removed it ([1, '']).
+function displayedOrder(table) {
+  const order = table.order();
+  const activeSort = order[0];
+  if (activeSort === undefined || activeSort[1] === '') {
+    return [[0, 'asc']];
   }
+  return order;
+}
 
-  // Opens the panel of the given toggle button, after closing the other one.
-  function openListPanel(button) {
-    closeListPanels();
-    const panelId = button.getAttribute('aria-controls');
-    const panel = document.getElementById(panelId);
-    button.setAttribute('aria-expanded', 'true');
-    panel.classList.add('is-open');
-  }
-
-  // Click on Filtrer or Trier : opens its panel, or closes it if already open.
-  function onToggleClick(event) {
-    const button = event.currentTarget;
-    if (button.getAttribute('aria-expanded') === 'true') {
-      closeListPanels();
+// Mobile sort: delegate to DataTables for the asc/desc cycle (each pill click
+// triggers the corresponding column header's native click), and only handle
+// the 3rd-state transition ourselves (already-desc → clear sort).
+// The pills' visual state is kept in sync via DT's order.dt event.
+function syncPillsToOrder(table) {
+  var ord = displayedOrder(table);  // [[col, dir], ...]
+  $('.mob-sort .sort-pill').each(function () {
+    var $p = $(this);
+    var col = parseInt($p.data('col'), 10);
+    var match = ord.find(function (o) { return o[0] === col; });
+    var $dir = $p.find('.dir');
+    if (match) {
+      $p.addClass('is-active');
+      $dir.text(match[1] === 'asc' ? '↑' : '↓');
     } else {
-      openListPanel(button);
+      // Faint ⇅ placeholder so the .dir slot keeps its width — pill
+      // dimensions are stable whether sorted or not, and the icon also
+      // signals "this column is sortable".
+      $p.removeClass('is-active');
+      $dir.text('⇅');
     }
-  }
-  $('.list-tools-toggle').on('click', onToggleClick);
+  });
+}
 
-  // Escape key : closes the open panel.
-  function onEscapeKey(event) {
-    if (event.key === 'Escape') {
-      closePanelAndFocusButton();
+// Trier button : once a sort other than the default one (title ascending)
+// is active, the button shows it — column, member's avatar and direction.
+
+// Finds the pill of a DataTables column number in the Trier panel.
+function findSortPill(column) {
+  const pills = document.querySelectorAll('.mob-sort .sort-pill');
+  for (const pill of pills) {
+    const pillColumn = Number(pill.dataset.col);
+    if (pillColumn === column) {
+      return pill;
     }
   }
+  return null;
+}
+
+// Puts the Trier button back to its plain "Trier" label.
+function resetSortButton(button) {
+  const label = button.querySelector('.list-tools-toggle-label');
+  const value = button.querySelector('.list-tools-sort-value');
+  const userSlot = button.querySelector('.list-tools-sort-user');
+  label.hidden = false;
+  value.hidden = true;
+  userSlot.replaceChildren();
+  button.removeAttribute('aria-label');
+  button.classList.remove('is-sorted');
+  if (button.dataset.userClass) {
+    button.classList.remove(button.dataset.userClass);
+    button.dataset.userClass = '';
+  }
+}
+
+// Copies the member's avatar from the Trier panel into the Trier button.
+function addSortUser(button, pill) {
+  const row = pill.closest('.mob-sort-row');
+  const avatar = row.querySelector('.ava');
+  const avatarCopy = avatar.cloneNode(true);
+  avatarCopy.className = 'list-tools-ava';
+  const photo = avatarCopy.querySelector('img');
+  if (photo) {
+    photo.classList.add('list-tools-ava-photo');
+  }
+  const userSlot = button.querySelector('.list-tools-sort-user');
+  userSlot.appendChild(avatarCopy);
+  button.classList.add(pill.dataset.userClass);
+  button.dataset.userClass = pill.dataset.userClass;
+}
+
+// Arrow shown for a DataTables sort direction.
+function sortArrow(direction) {
+  if (direction === 'asc') {
+    return '↑';
+  }
+  return '↓';
+}
+
+// Text read by screen readers for the active sort, in the given direction.
+function sortDescription(pill, direction) {
+  if (direction === 'asc') {
+    return pill.dataset.labelAsc;
+  }
+  return pill.dataset.labelDesc;
+}
+
+// Writes the sort of the given pill into the Trier button.
+function showSortValue(button, pill, direction) {
+  const label = button.querySelector('.list-tools-toggle-label');
+  const value = button.querySelector('.list-tools-sort-value');
+  const columnText = button.querySelector('.list-tools-sort-column');
+  const arrow = button.querySelector('.list-tools-sort-dir');
+  columnText.textContent = pill.dataset.sortLabel;
+  arrow.textContent = sortArrow(direction);
+  const description = sortDescription(pill, direction);
+  button.setAttribute('aria-label', description);
+  if (pill.dataset.userClass) {
+    addSortUser(button, pill);
+  }
+  label.hidden = true;
+  value.hidden = false;
+  button.classList.add('is-sorted');
+}
+
+// Active sort shown by the Trier button ({ column, direction }), or null
+// when it is the default one (title ascending).
+function nonDefaultSort(table) {
+  const order = displayedOrder(table);
+  const activeSort = order[0];
+  const column = activeSort[0];
+  const direction = activeSort[1];
+  const isDefault = column === 0 && direction === 'asc';
+  if (isDefault) {
+    return null;
+  }
+  return { column: column, direction: direction };
+}
+
+// Shows the active sort in the Trier button (on load and after each sort).
+function showActiveSort(table) {
+  const button = document.getElementById('list-sort-toggle');
+  resetSortButton(button);
+  const activeSort = nonDefaultSort(table);
+  if (activeSort === null) {
+    return;
+  }
+  const pill = findSortPill(activeSort.column);
+  showSortValue(button, pill, activeSort.direction);
+}
+
+/* ---------- Mobile panels : Filtrer / Trier ---------- */
+
+// Filtrer and Trier buttons : each one opens its panel, one at a time.
+function initToolsPanels() {
+  $('.list-tools-toggle').on('click', onToggleClick);
   $(document).on('keydown', onEscapeKey);
 
-  // A chip's × removes its filter : empty the matching select and submit the
-  // filter form again. "Quand" and "Où" need "Vu par", so removing "Vu par"
-  // empties them too.
-
-  // Resets one filter select to its first option ("--Pas de filtre--").
-  function clearSelect(fieldId) {
-    const select = document.getElementById(fieldId);
-    if (select) {
-      select.selectedIndex = 0;
-    }
-  }
-
-  // Empties the filter of the given field, then submits the filter form.
-  function removeFilter(fieldId) {
-    clearSelect(fieldId);
-    if (fieldId === 'seen_by_user') {
-      clearSelect('seen_when');
-      clearSelect('seen_where');
-    }
-    const submitButton = document.getElementById('submit_filter');
-    submitButton.click();
-  }
-
-  // Click on a chip : removes the filter it shows.
-  function onChipClick(event) {
-    const chip = event.currentTarget;
-    const fieldId = chip.getAttribute('data-field');
-    removeFilter(fieldId);
-  }
-  $('.list-tools-chip').on('click', onChipClick);
-
-  {% if filter_warning %}
   // The filter was refused ("Vu par" missing) : show the filters panel again.
-  const filtersToggle = document.getElementById('list-filters-toggle');
-  openListPanel(filtersToggle);
-  {% endif %}
-
-  // Horizontal centre of a comment bubble : centred on its note, but kept
-  // 12px inside the screen so a note near an edge never pushes it off-screen.
-  function bubbleCenterX(cell, bubble) {
-    const margin = 12;
-    const halfWidth = bubble.offsetWidth / 2;
-    const screenWidth = document.documentElement.clientWidth;
-    let center = cell.left + cell.width / 2;
-    if (center - halfWidth < margin) {
-      center = margin + halfWidth;
-    }
-    if (center + halfWidth > screenWidth - margin) {
-      center = screenWidth - margin - halfWidth;
-    }
-    return center;
+  if (FILTER_REFUSED) {
+    const filtersToggle = document.getElementById('list-filters-toggle');
+    openListPanel(filtersToggle);
   }
+}
+
+// Closes both panels (Filtrer and Trier) and marks their buttons as closed.
+function closeListPanels() {
+  const buttons = document.querySelectorAll('.list-tools-toggle');
+  for (const button of buttons) {
+    const panelId = button.getAttribute('aria-controls');
+    const panel = document.getElementById(panelId);
+    button.setAttribute('aria-expanded', 'false');
+    panel.classList.remove('is-open');
+  }
+}
+
+// Closes the open panel and gives the focus back to its button.
+function closePanelAndFocusButton() {
+  const openButton = document.querySelector('.list-tools-toggle[aria-expanded="true"]');
+  closeListPanels();
+  if (openButton) {
+    openButton.focus();
+  }
+}
+
+// Opens the panel of the given toggle button, after closing the other one.
+function openListPanel(button) {
+  closeListPanels();
+  const panelId = button.getAttribute('aria-controls');
+  const panel = document.getElementById(panelId);
+  button.setAttribute('aria-expanded', 'true');
+  panel.classList.add('is-open');
+}
+
+// Click on Filtrer or Trier : opens its panel, or closes it if already open.
+function onToggleClick(event) {
+  const button = event.currentTarget;
+  if (button.getAttribute('aria-expanded') === 'true') {
+    closeListPanels();
+  } else {
+    openListPanel(button);
+  }
+}
+
+// Escape key : closes the open panel.
+function onEscapeKey(event) {
+  if (event.key === 'Escape') {
+    closePanelAndFocusButton();
+  }
+}
+
+/* ---------- Filter chips ---------- */
+
+// A chip's × removes its filter : empty the matching select and submit the
+// filter form again. "Quand" and "Où" need "Vu par", so removing "Vu par"
+// empties them too.
+function initFilterChips() {
+  $('.list-tools-chip').on('click', onChipClick);
+}
+
+// Resets one filter select to its first option ("--Pas de filtre--").
+function clearSelect(fieldId) {
+  const select = document.getElementById(fieldId);
+  if (select) {
+    select.selectedIndex = 0;
+  }
+}
+
+// Empties the filter of the given field, then submits the filter form.
+function removeFilter(fieldId) {
+  clearSelect(fieldId);
+  if (fieldId === 'seen_by_user') {
+    clearSelect('seen_when');
+    clearSelect('seen_where');
+  }
+  const submitButton = document.getElementById('submit_filter');
+  submitButton.click();
+}
+
+// Click on a chip : removes the filter it shows.
+function onChipClick(event) {
+  const chip = event.currentTarget;
+  const fieldId = chip.getAttribute('data-field');
+  removeFilter(fieldId);
+}
+
+/* ---------- Comment bubbles ---------- */
+
+// Comment bubbles : placed next to the note on hover, hidden on scroll.
+function initCommentBubbles() {
 
   // Bubble placement — the bubble is position:fixed (see styles.css) so it is
   // never clipped by an ancestor's overflow (the table card scrolls
@@ -686,98 +751,116 @@ $(document).ready(function() {
   document.addEventListener('scroll', function () {
     document.body.classList.add('bubble-scroll-hide');
   }, { capture: true, passive: true });
+}
 
-  // Sticky header (desktop). The table card is an overflow-x scroller, so a plain
-  // position:sticky on the real header can't pin to the viewport (it resolves
-  // against the card, which scrolls away with the page). Instead we mirror the
-  // header — the colgroup (for the fixed column widths) and the thead — into a
-  // bar placed just above the table body; the real header is hidden in CSS. The
-  // bar is always visible (so its horizontal scrollbar is reachable from the top
-  // of the page) and sticks under the site top bar on scroll. See the
-  // .list-stickyhead rule in styles.css ([LIST_SHOWS]).
-  (function initStickyHead() {
-    var card = document.querySelector('.dt-layout-row.dt-layout-table');
-    var real = document.getElementById('showslist');
-    if (!card || !real || !real.tHead) return;
+// Horizontal centre of a comment bubble : centred on its note, but kept
+// 12px inside the screen so a note near an edge never pushes it off-screen.
+function bubbleCenterX(cell, bubble) {
+  const margin = 12;
+  const halfWidth = bubble.offsetWidth / 2;
+  const screenWidth = document.documentElement.clientWidth;
+  let center = cell.left + cell.width / 2;
+  if (center - halfWidth < margin) {
+    center = margin + halfWidth;
+  }
+  if (center + halfWidth > screenWidth - margin) {
+    center = screenWidth - margin - halfWidth;
+  }
+  return center;
+}
 
-    // The site top bar is itself sticky (top:0) — pin ours just below it.
-    var topbar = document.querySelector('header.topbar');
-    function topOffset() { return topbar ? topbar.offsetHeight : 0; }
+/* ---------- Sticky header (desktop) ---------- */
 
-    var bar = document.createElement('div');
-    bar.className = 'list-stickyhead';
-    bar.style.top = topOffset() + 'px';
-    // Two clones of the header : one in a fixed zone (frozen columns), one in
-    // a scrolling zone — so the zone's scrollbar starts at the frozen edge and
-    // spans only the columns that actually scroll.
-    function makeClone() {
-      var t = document.createElement('table');
-      t.className = real.className + ' list-stickyhead-table';
-      var colgroup = real.querySelector('colgroup');
-      if (colgroup) t.appendChild(colgroup.cloneNode(true));
-      t.appendChild(real.tHead.cloneNode(true));
-      return t;
-    }
-    var fixedZone = document.createElement('div');
-    fixedZone.className = 'list-stickyhead-fixed';
-    var fixedClone = makeClone();
-    fixedZone.appendChild(fixedClone);
-    var scrollZone = document.createElement('div');
-    scrollZone.className = 'list-stickyhead-scroll';
-    var scrollClone = makeClone();
-    scrollZone.appendChild(scrollClone);
-    bar.appendChild(fixedZone);
-    bar.appendChild(scrollZone);
-    card.parentNode.insertBefore(bar, card);
-    // Page-coloured backing strip behind the bar's rounded corners — keeps
-    // the radius visually intact while pinned (see .list-stickyhead-backing).
-    var backing = document.createElement('div');
-    backing.className = 'list-stickyhead-backing';
-    backing.style.top = topOffset() + 'px';
-    card.parentNode.insertBefore(backing, bar);
+// Sticky header (desktop). The table card is an overflow-x scroller, so a plain
+// position:sticky on the real header can't pin to the viewport (it resolves
+// against the card, which scrolls away with the page). Instead we mirror the
+// header — the colgroup (for the fixed column widths) and the thead — into a
+// bar placed just above the table body; the real header is hidden in CSS. The
+// bar is always visible (so its horizontal scrollbar is reachable from the top
+// of the page) and sticks under the site top bar on scroll. See the
+// .list-stickyhead rule in styles.css ([LIST_SHOWS]).
+function initStickyHeader(table) {
+  var card = document.querySelector('.dt-layout-row.dt-layout-table');
+  var real = document.getElementById('showslist');
+  if (!card || !real || !real.tHead) return;
 
-    // The frozen edge is measured on the cloned columns (the real thead is
-    // display:none on desktop), never hardcoded : it is the layout offset of
-    // the first scrolling column, so it always follows the column widths.
-    var firstScrollCol = document.querySelector('.list-wrap.has-me') ? 5 : 2;
-    var fixedCols = fixedClone.tHead.querySelectorAll('tr.cols th');
-    var frozenW = fixedCols[firstScrollCol] ? fixedCols[firstScrollCol].offsetLeft : 0;
-    bar.style.setProperty('--frozen-w', frozenW + 'px');
+  // The site top bar is itself sticky (top:0) — pin ours just below it.
+  var topbar = document.querySelector('header.topbar');
+  function topOffset() { return topbar ? topbar.offsetHeight : 0; }
 
-    // The <th> in the headers are stable across server-side redraws (DataTables
-    // only re-renders the body), so query each set once and reuse it.
-    var realCols = real.tHead.querySelectorAll('tr.cols th');
-    var scrollCols = scrollClone.tHead.querySelectorAll('tr.cols th');
+  var bar = document.createElement('div');
+  bar.className = 'list-stickyhead';
+  bar.style.top = topOffset() + 'px';
+  // Two clones of the header : one in a fixed zone (frozen columns), one in
+  // a scrolling zone — so the zone's scrollbar starts at the frozen edge and
+  // spans only the columns that actually scroll.
+  function makeClone() {
+    var t = document.createElement('table');
+    t.className = real.className + ' list-stickyhead-table';
+    var colgroup = real.querySelector('colgroup');
+    if (colgroup) t.appendChild(colgroup.cloneNode(true));
+    t.appendChild(real.tHead.cloneNode(true));
+    return t;
+  }
+  var fixedZone = document.createElement('div');
+  fixedZone.className = 'list-stickyhead-fixed';
+  var fixedClone = makeClone();
+  fixedZone.appendChild(fixedClone);
+  var scrollZone = document.createElement('div');
+  scrollZone.className = 'list-stickyhead-scroll';
+  var scrollClone = makeClone();
+  scrollZone.appendChild(scrollClone);
+  bar.appendChild(fixedZone);
+  bar.appendChild(scrollZone);
+  card.parentNode.insertBefore(bar, card);
+  // Page-coloured backing strip behind the bar's rounded corners — keeps
+  // the radius visually intact while pinned (see .list-stickyhead-backing).
+  var backing = document.createElement('div');
+  backing.className = 'list-stickyhead-backing';
+  backing.style.top = topOffset() + 'px';
+  card.parentNode.insertBefore(backing, bar);
 
-    // Keep the sort indicators in sync (real -> clones) and let a click on a
-    // mirrored header sort the matching real column.
-    function syncSort() {
-      realCols.forEach(function (th, i) {
-        if (fixedCols[i])  fixedCols[i].className  = th.className;
-        if (scrollCols[i]) scrollCols[i].className = th.className;
-      });
-    }
-    table.on('order.dt draw.dt', syncSort);
-    syncSort();
-    function relayClick(cols) {
-      cols.forEach(function (th, i) {
-        th.addEventListener('click', function () { if (realCols[i]) realCols[i].click(); });
-      });
-    }
-    relayClick(fixedCols);
-    relayClick(scrollCols);
+  // The frozen edge is measured on the cloned columns (the real thead is
+  // display:none on desktop), never hardcoded : it is the layout offset of
+  // the first scrolling column, so it always follows the column widths.
+  var firstScrollCol = FIRST_OTHER_COL;
+  var fixedCols = fixedClone.tHead.querySelectorAll('tr.cols th');
+  var frozenW = fixedCols[firstScrollCol] ? fixedCols[firstScrollCol].offsetLeft : 0;
+  bar.style.setProperty('--frozen-w', frozenW + 'px');
 
-    // Keep the mirror's horizontal scroll in sync with the table card both
-    // ways (1:1 — the zone's scroll range equals the card's).
-    var lock = false;
-    function sync(from, to) { if (lock) return; lock = true; to.scrollLeft = from.scrollLeft; lock = false; }
-    card.addEventListener('scroll', function () { sync(card, scrollZone); });
-    scrollZone.addEventListener('scroll', function () { sync(scrollZone, card); });
-    window.addEventListener('resize', function () {
-      bar.style.top = topOffset() + 'px';
-      backing.style.top = topOffset() + 'px';
+  // The <th> in the headers are stable across server-side redraws (DataTables
+  // only re-renders the body), so query each set once and reuse it.
+  var realCols = real.tHead.querySelectorAll('tr.cols th');
+  var scrollCols = scrollClone.tHead.querySelectorAll('tr.cols th');
+
+  // Keep the sort indicators in sync (real -> clones) and let a click on a
+  // mirrored header sort the matching real column.
+  function syncSort() {
+    realCols.forEach(function (th, i) {
+      if (fixedCols[i])  fixedCols[i].className  = th.className;
+      if (scrollCols[i]) scrollCols[i].className = th.className;
     });
-  })();
-});
+  }
+  table.on('order.dt draw.dt', syncSort);
+  syncSort();
+  function relayClick(cols) {
+    cols.forEach(function (th, i) {
+      th.addEventListener('click', function () { if (realCols[i]) realCols[i].click(); });
+    });
+  }
+  relayClick(fixedCols);
+  relayClick(scrollCols);
+
+  // Keep the mirror's horizontal scroll in sync with the table card both
+  // ways (1:1 — the zone's scroll range equals the card's).
+  var lock = false;
+  function sync(from, to) { if (lock) return; lock = true; to.scrollLeft = from.scrollLeft; lock = false; }
+  card.addEventListener('scroll', function () { sync(card, scrollZone); });
+  scrollZone.addEventListener('scroll', function () { sync(scrollZone, card); });
+  window.addEventListener('resize', function () {
+    bar.style.top = topOffset() + 'px';
+    backing.style.top = topOffset() + 'px';
+  });
+}
 </script>
 {% endblock %}
