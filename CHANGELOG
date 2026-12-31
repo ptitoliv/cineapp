@@ -1,3 +1,9 @@
+Version 4.4.0 (2026-12-31)
+--------------------------
+  * [FEAT]: Compact the show lists in mobile mode with a filter and sort bar and smaller show cards (#216)
+  * [FEAT]: Force the browsers to reload the stylesheet when a new version is deployed (#219)
+  * [FIX]: Keep the entered mark comment and warn the user when it is longer than the database field (#217)
+
 Version 4.3.1 (2026-11-11)
 --------------------------
   * [FIX]: Fix the Slack notification failing when the mark comment is very long (#213)
